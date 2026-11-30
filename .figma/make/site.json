@@ -1,0 +1,11 @@
+{
+  "title": "sislar final",
+  "description": "A comprehensive web application designed for elder care facilities, enabling efficient management of resident records, nursing documentation, and care plans, ensuring organized and accessible information for staff.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

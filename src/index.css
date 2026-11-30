@@ -1,0 +1,455 @@
+@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+@import 'tailwindcss';
+
+/* ============================================================
+   SISLAR — Design tokens
+   Superfícies quentes, estrutura em azul petróleo, turquesa de cuidado.
+   Todos os componentes consomem estas variáveis, o que permite os modos
+   "contraste reforçado" e "alto contraste" apenas trocando valores.
+   ============================================================ */
+:root {
+  --canvas: #f3f7fd;
+  --surface: #ffffff;
+  --surface-2: #e9f0fa;
+  --surface-3: #d6e3f5;
+  --ink: #0b1f3d;
+  --ink-2: #283d5c;
+  --ink-3: #435874;
+  --line: #d2deef;
+  --line-strong: #6f84a3;
+
+  --petrol-950: #071b3d;
+  --petrol-900: #0a2a5e;
+  --petrol-800: #0f3f8a;
+  --petrol-700: #1858b8;
+  --primary: #1553b0;
+  --primary-hover: #0f428d;
+  --primary-ink: #ffffff;
+  --primary-soft: #e0ebfc;
+
+  --teal: #0ea5a0;
+  --teal-ink: #0a6b68;
+  --teal-soft: #d8f1ee;
+  --ok: #1e9e55;
+  --ok-ink: #14693a;
+  --ok-soft: #ddf3e4;
+  --warn: #e5a100;
+  --warn-ink: #7a4f00;
+  --warn-soft: #fff0c7;
+  --orange: #ee7b2b;
+  --orange-ink: #93400a;
+  --orange-soft: #ffe5d2;
+  --danger: #c23b2e;
+  --danger-ink: #9a281e;
+  --danger-soft: #fbe2de;
+
+  --violet: #6d5ce0;
+  --violet-ink: #4a3bb5;
+  --violet-soft: #e9e6fb;
+
+  --focus: #0a63c9;
+  --focus-width: 3px;
+
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --grad-primary: linear-gradient(135deg, #2f78e0 0%, #1553b0 55%, #0f3f8a 100%);
+  --grad-hero: linear-gradient(125deg, #0a2a5e 0%, #1553b0 55%, #1f8fe0 100%);
+  --grad-side: linear-gradient(180deg, #0b2f6b 0%, #0a2a5e 45%, #071b3d 100%);
+  --mesh: radial-gradient(60rem 30rem at 85% -10%, rgb(47 120 224 / 0.14), transparent 60%), radial-gradient(40rem 26rem at -10% 10%, rgb(14 165 160 / 0.10), transparent 60%);
+
+  --sh-1: 0 1px 2px rgb(11 31 61 / 0.05), 0 6px 16px -8px rgb(21 83 176 / 0.18);
+  --sh-2: 0 14px 32px -10px rgb(21 83 176 / 0.32), 0 3px 6px rgb(11 31 61 / 0.05);
+  --sh-3: 0 24px 60px -12px rgb(7 27 61 / 0.45);
+
+  --tap: 48px;
+  --fs: 1;
+  --lhs: 1;
+}
+
+/* Contraste reforçado: textos mais escuros e bordas mais firmes */
+.a11y-contrast {
+  --ink-2: #0f2142;
+  --ink-3: #1d3358;
+  --line: #9fb0ca;
+  --line-strong: #4a5e80;
+}
+
+/* Alto contraste: preto sobre branco, bordas fortes, sem tons suaves de fundo */
+.a11y-hc {
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f1f1f1;
+  --surface-3: #dcdcdc;
+  --ink: #000000;
+  --ink-2: #000000;
+  --ink-3: #111111;
+  --line: #000000;
+  --line-strong: #000000;
+  --primary: #00204f;
+  --primary-hover: #000000;
+  --primary-soft: #e6eefb;
+  --teal-ink: #00403d;
+  --teal-soft: #e3f6f4;
+  --ok-ink: #0a4a26;
+  --ok-soft: #e4f6ea;
+  --warn-ink: #4d3000;
+  --warn-soft: #fff4d1;
+  --orange-ink: #682600;
+  --orange-soft: #ffeddf;
+  --danger-ink: #6e130c;
+  --danger-soft: #fde8e5;
+  --violet-ink: #2a1f80;
+  --violet-soft: #efecfc;
+  --focus: #0033cc;
+  --grad-primary: #00204f;
+  --grad-hero: #00204f;
+  --grad-side: #00204f;
+  --mesh: none;
+  --sh-1: none;
+  --sh-2: 0 0 0 2px #000;
+  --sh-3: 0 0 0 3px #000;
+}
+.a11y-hc .hc-border,
+.a11y-hc [data-surface] {
+  border-color: #000 !important;
+}
+.a11y-hc [data-badge] {
+  border: 2px solid currentColor;
+}
+
+.a11y-touch {
+  --tap: 60px;
+}
+.a11y-focus {
+  --focus-width: 4px;
+}
+/* Foco reforçado: anel duplo (contorno + halo amarelo), sem alterar o layout */
+.a11y-focus :focus-visible {
+  outline: 4px solid var(--focus);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 4px #ffd25e;
+  border-radius: 8px;
+}
+.a11y-focus .on-dark :focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 4px #b36b00;
+}
+.a11y-focus :is(input, select, textarea):focus-visible {
+  background-color: color-mix(in srgb, #ffd25e 22%, var(--surface));
+}
+.a11y-focus :focus-visible {
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px #111;
+}
+.a11y-focus .on-dark :focus-visible {
+  box-shadow: 0 0 0 3px #111, 0 0 0 6px #fff;
+}
+.a11y-focus input:focus,
+.a11y-focus select:focus,
+.a11y-focus textarea:focus {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+.a11y-reduce *,
+.a11y-reduce *::before,
+.a11y-reduce *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+.a11y-reduce .lift:hover,
+.a11y-reduce [class*='active:scale']:active,
+.a11y-reduce [class*='hover:-translate']:hover {
+  transform: none !important;
+}
+.a11y-reduce .float-slow,
+.a11y-reduce .skeleton {
+  animation: none !important;
+}
+.a11y-reduce .skeleton {
+  background: var(--surface-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@theme inline {
+  --font-sans: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-display: 'Manrope', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-petrol-950: var(--petrol-950);
+  --color-petrol-900: var(--petrol-900);
+  --color-petrol-800: var(--petrol-800);
+  --color-petrol-700: var(--petrol-700);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-soft: var(--primary-soft);
+  --color-teal: var(--teal);
+  --color-teal-ink: var(--teal-ink);
+  --color-teal-soft: var(--teal-soft);
+  --color-ok: var(--ok);
+  --color-ok-ink: var(--ok-ink);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-soft: var(--warn-soft);
+  --color-orange: var(--orange);
+  --color-orange-ink: var(--orange-ink);
+  --color-orange-soft: var(--orange-soft);
+  --color-danger: var(--danger);
+  --color-danger-ink: var(--danger-ink);
+  --color-danger-soft: var(--danger-soft);
+  --color-violet: var(--violet);
+  --color-violet-ink: var(--violet-ink);
+  --color-violet-soft: var(--violet-soft);
+  --color-focus: var(--focus);
+
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --shadow-1: var(--sh-1);
+  --shadow-2: var(--sh-2);
+  --shadow-3: var(--sh-3);
+}
+
+/* Escala tipográfica confortável (mínimo 13px) e entrelinha ajustável */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.25 * var(--lhs, 1));
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: calc(1.45 * var(--lhs, 1));
+  --text-base: 1.0625rem;
+  --text-base--line-height: calc(1.55 * var(--lhs, 1));
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: calc(1.5 * var(--lhs, 1));
+  --text-xl: 1.375rem;
+  --text-xl--line-height: calc(1.35 * var(--lhs, 1));
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: calc(1.25 * var(--lhs, 1));
+  --text-3xl: 2.125rem;
+  --text-3xl--line-height: calc(1.2 * var(--lhs, 1));
+}
+
+html {
+  font-size: calc(100% * var(--fs, 1));
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+body {
+  margin: 0;
+  background: var(--mesh), var(--canvas);
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: calc(1.55 * var(--lhs, 1));
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.on-dark h1,
+.on-dark h2,
+.on-dark h3,
+.on-dark h4 {
+  color: #fff;
+}
+::selection {
+  background: var(--teal-soft);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.on-dark :focus-visible {
+  outline-color: #ffd25e;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Rolagem discreta: barras aparecem apenas ao rolar/passar o mouse */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+*:hover,
+*:focus-within {
+  scrollbar-color: color-mix(in srgb, var(--ink) 30%, transparent) transparent;
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  * {
+    scrollbar-width: none !important;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes sislar-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sislar-sheet-bottom {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes sislar-sheet-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes sislar-sheet-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes sislar-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sislar-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+@keyframes sislar-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.anim-in {
+  animation: sislar-in 0.28s ease-out both;
+}
+.anim-pop {
+  animation: sislar-pop 0.4s ease-out both;
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: sislar-shimmer 1.4s linear infinite;
+  border-radius: var(--r-sm);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* Camadas de vidro e interação */
+.glass {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+}
+.lift {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-2);
+}
+.a11y-hc .glass {
+  background: var(--surface);
+  backdrop-filter: none;
+}
+@keyframes sislar-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.float-slow {
+  animation: sislar-float 7s ease-in-out infinite;
+}
+
+/* Barras de filtro: campos alinhados pela base, mesmo com rótulos de duas linhas */
+.filters {
+  align-items: end;
+}
+.filters > [data-field],
+.filters [data-field] {
+  height: 100%;
+  justify-content: flex-end;
+}
+.filters [data-field-tag] {
+  display: none;
+}
+.filters [data-field-desc]:not(:has([role='alert'])) {
+  display: none;
+}
+
+/* Grades sem coluna base declarada ocupam uma coluna que pode encolher (evita estouro em telas estreitas e com texto ampliado). Fica na camada base para que os utilitários responsivos continuem vencendo. */
+@layer base {
+  .grid:not([class^='grid-cols']):not([class*=' grid-cols']):not([class*='grid-flow']):not([class*='grid-template']) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
