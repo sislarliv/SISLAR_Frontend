@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pill, Plus, SearchX } from 'lucide-react'
 import { Alert, Badge, Button, Disclosure, EmptyState, ErrorState, IconButton, PageHeader, SegmentedControl, SelectInput, SkeletonList, TextInput } from '@/components/ui'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { PATIENT_ROOMS, PROFESSIONALS, addDays, dateKey, minToTime, parseKey, timeToMin } from '@/data/agenda'
 import { plural } from '@/lib/format'
 import { ApptDrawer, NewApptSheet } from './ApptSheets'
@@ -16,7 +16,7 @@ const hh = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}h${m % 
 
 export default function AgendaFarmacia() {
   const { appts, types } = useAgenda()
-  const { status, retry } = useLoadState('agenda:farmacia')
+  const { status, retry } = useSupplyLoad('farmacia')
   const farm = types.find((t) => t.id === 't-farmacia')
   const [day, setDay] = useState(() => dateKey(new Date()))
   const [pro, setPro] = useState('')
