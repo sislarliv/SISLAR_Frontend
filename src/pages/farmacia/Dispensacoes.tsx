@@ -4,7 +4,7 @@ import { Alert, Button, DataTable, EmptyState, ErrorState, Pagination, ReadOnlyN
 import { useCollection } from '@/state/store'
 import { useCan, useSession } from '@/state/session'
 import { useSupply } from '@/state/supply'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { staffName } from '@/data/staff'
 import { DENIED_REASON } from '@/lib/permissions'
 import { fefoLots, lotExpiry, usableQty } from '@/lib/supply'
@@ -24,7 +24,7 @@ interface Form {
 const EMPTY: Form = { patientId: '', itemId: '', qty: '', prescriptionId: '', checkerId: '', note: '' }
 
 export default function Dispensacoes() {
-  const { status, retry } = useLoadState('farmacia:dispensacoes')
+  const { status, retry } = useSupplyLoad('farmacia')
   const [dispensations] = useCollection('dispensations')
   const [stock] = useCollection('stockItems')
   const [prescriptions] = useCollection('prescriptions')
@@ -96,7 +96,7 @@ export default function Dispensacoes() {
     setForm((f) => (f ? { ...f, prescriptionId: id, patientId: rx?.patientId ?? f.patientId, itemId: rx?.itemId ?? f.itemId } : f))
   }
 
-  const save = () => {
+  const save = async () => {
     if (!form) return
     const e: typeof errors = {}
     if (!form.patientId) e.patientId = 'Selecione o morador.'
@@ -107,7 +107,7 @@ export default function Dispensacoes() {
     setErrors(e)
     if (Object.keys(e).length) return
     setSaving(true)
-    const r = supply.dispense({ patientId: form.patientId, itemId: form.itemId, qty, prescriptionId: form.prescriptionId || undefined, byId: user!.id, checkerId: item?.controlled ? form.checkerId : undefined, note: form.note.trim() || undefined })
+    const r = await supply.dispense({ patientId: form.patientId, itemId: form.itemId, qty, prescriptionId: form.prescriptionId || undefined, byId: user!.id, checkerId: item?.controlled ? form.checkerId : undefined, note: form.note.trim() || undefined })
     setSaving(false)
     if (!r.ok) return toast.error('Não foi possível dispensar', r.error)
     toast.success('Dispensação registrada', `${qty} ${item!.unit}(s) para ${patientName(form.patientId)}.`)

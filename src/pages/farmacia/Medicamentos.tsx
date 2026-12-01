@@ -3,8 +3,8 @@ import { Eye, Pencil, Pill, Plus, Search } from 'lucide-react'
 import { Alert, Button, DataTable, EmptyState, ErrorState, KeyValue, ReadOnlyNotice, SectionTitle, SelectInput, Sheet, SkeletonList, Switch, TextInput, useToast, Badge, type Column } from '@/components/ui'
 import { useCollection } from '@/state/store'
 import { useCan } from '@/state/session'
-import { useSupply } from '@/state/supply'
-import { useLoadState } from '@/hooks/useLoadState'
+import { API_GAP, useSupply } from '@/state/supply'
+import { useSupplyLoad } from '@/state/store'
 import { DENIED_REASON } from '@/lib/permissions'
 import { daysToExpiry, lotExpiry, stockLevel, sumQty, usableQty, worstExpiry } from '@/lib/supply'
 import type { StockItem, StockLocation } from '@/lib/supply-types'
@@ -26,7 +26,7 @@ interface Form {
 const EMPTY: Form = { name: '', activeIngredient: '', form: 'Comprimido', strength: '', unit: 'comprimido', minQty: '0', location: 'Farmácia', controlled: false, coldChain: false }
 
 export default function Medicamentos() {
-  const { status, retry } = useLoadState('farmacia:medicamentos')
+  const { status, retry } = useSupplyLoad('farmacia')
   const [stock] = useCollection('stockItems')
   const can = useCan()
   const supply = useSupply()
@@ -70,7 +70,7 @@ export default function Medicamentos() {
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => (f ? { ...f, [k]: v } : f))
 
-  const save = () => {
+  const save = async () => {
     if (!form) return
     const e: typeof errors = {}
     const min = Number(form.minQty)
@@ -80,7 +80,7 @@ export default function Medicamentos() {
     setErrors(e)
     if (Object.keys(e).length) return
     setSaving(true)
-    const r = supply.saveItem({ id: form.id, name: form.name.trim(), kind: 'medicamento', activeIngredient: form.activeIngredient.trim() || undefined, form: form.form, strength: form.strength.trim() || undefined, unit: form.unit.trim(), minQty: min, location: form.location, controlled: form.controlled, coldChain: form.coldChain })
+    const r = await supply.saveItem({ id: form.id, name: form.name.trim(), kind: 'medicamento', activeIngredient: form.activeIngredient.trim() || undefined, form: form.form, strength: form.strength.trim() || undefined, unit: form.unit.trim(), minQty: min, location: form.location, controlled: form.controlled, coldChain: form.coldChain })
     setSaving(false)
     if (!r.ok) return toast.error('Não foi possível salvar', r.error)
     toast.success(form.id ? 'Medicamento atualizado' : 'Medicamento cadastrado', medLabel({ name: form.name.trim(), strength: form.strength.trim() || undefined }))
@@ -153,7 +153,7 @@ export default function Medicamentos() {
         title={detail ? medLabel(detail) : 'Medicamento'}
         description={detail ? [detail.activeIngredient, detail.form].filter(Boolean).join(' · ') : undefined}
         size="lg"
-        footer={detail && <div className="flex justify-end"><Button variant="secondary" leftIcon={<Pencil className="size-5" />} onClick={() => (setDetailId(null), openEdit(detail))} lockedReason={canManage ? undefined : DENIED_REASON}>Editar cadastro</Button></div>}
+        footer={detail && <div className="flex justify-end"><Button variant="secondary" leftIcon={<Pencil className="size-5" />} onClick={() => (setDetailId(null), openEdit(detail))} lockedReason={canManage ? API_GAP : DENIED_REASON}>Editar cadastro</Button></div>}
       >
         {detail && (
           <div className="space-y-5">

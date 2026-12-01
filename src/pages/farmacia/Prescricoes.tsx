@@ -4,7 +4,7 @@ import { Alert, Button, DataTable, EmptyState, ErrorState, SectionTitle, Paginat
 import { useCollection } from '@/state/store'
 import { useCan, useSession } from '@/state/session'
 import { useSupply } from '@/state/supply'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { staffName } from '@/data/staff'
 import { DENIED_REASON } from '@/lib/permissions'
 import type { Prescription } from '@/lib/supply-types'
@@ -29,7 +29,7 @@ type Errors = Partial<Record<'patientId' | 'itemId' | 'dose' | 'unitsPerDose' | 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export default function Prescricoes() {
-  const { status, retry } = useLoadState('farmacia:prescricoes')
+  const { status, retry } = useSupplyLoad('farmacia')
   const [prescriptions, setPrescriptions] = useCollection('prescriptions')
   const [items] = useCollection('stockItems')
   const can = useCan()
@@ -81,7 +81,7 @@ export default function Prescricoes() {
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => (f ? { ...f, [k]: v } : f))
 
-  const save = () => {
+  const save = async () => {
     if (!form) return
     const e: Errors = {}
     const units = Number(form.unitsPerDose)
@@ -104,23 +104,23 @@ export default function Prescricoes() {
       toast.success('Prescrição atualizada', 'As alterações valem para as próximas doses.')
       return setForm(null)
     }
-    const r = supply.savePrescription({ patientId: form.patientId, itemId: form.itemId, dose: form.dose, unitsPerDose: units, route: form.route, times: sorted, startDate: form.startDate, endDate: form.endDate || undefined, prescriberId: form.prescriberId, notes: form.notes.trim() || undefined })
+    const r = await supply.savePrescription({ patientId: form.patientId, itemId: form.itemId, dose: form.dose, unitsPerDose: units, route: form.route, times: sorted, startDate: form.startDate, endDate: form.endDate || undefined, prescriberId: form.prescriberId, notes: form.notes.trim() || undefined })
     setSaving(false)
     if (!r.ok) return toast.error('Não foi possível salvar', r.error)
     toast.success('Prescrição cadastrada', `${patientName(form.patientId)} · ${plural(sorted.length, 'horário', 'horários')}.`)
     setForm(null)
   }
 
-  const applyChange = () => {
+  const applyChange = async () => {
     if (!change) return
     if (why.trim().length < 5) return setWhyError('Informe o motivo (mínimo de 5 caracteres).')
-    const r = supply.setPrescriptionStatus(change.rx.id, change.to, why)
+    const r = await supply.setPrescriptionStatus(change.rx.id, change.to, why)
     if (!r.ok) return toast.error('Não foi possível alterar', r.error)
     toast.success(change.to === 'suspensa' ? 'Prescrição suspensa' : 'Prescrição encerrada', 'As próximas doses deixam de aparecer na administração do dia.')
     setChange(null)
   }
-  const reactivate = (p: Prescription) => {
-    const r = supply.setPrescriptionStatus(p.id, 'ativa', '')
+  const reactivate = async (p: Prescription) => {
+    const r = await supply.setPrescriptionStatus(p.id, 'ativa', '')
     if (!r.ok) return toast.error('Não foi possível reativar', r.error)
     toast.success('Prescrição reativada')
   }

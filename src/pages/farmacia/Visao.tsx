@@ -4,14 +4,14 @@ import { AlertTriangle, CalendarClock, CalendarX2, CheckCircle2, ClipboardList, 
 import { Alert, Badge, Button, Card, EmptyState, ErrorState, SectionTitle, SkeletonList, Stat } from '@/components/ui'
 import { useCollection } from '@/state/store'
 import { useCan } from '@/state/session'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { DENIED_REASON } from '@/lib/permissions'
 import { dosesForToday, daysToExpiry, lotExpiry, stockLevel, sumQty, usableQty } from '@/lib/supply'
 import { formatDate, formatTime, plural } from '@/lib/format'
 import { ControlledBadge, DoseBadge, ColdBadge, medLabel, patientName } from './shared'
 
 export default function Visao() {
-  const { status, retry } = useLoadState('farmacia:visao')
+  const { status, retry } = useSupplyLoad('farmacia')
   const [items] = useCollection('stockItems')
   const [prescriptions] = useCollection('prescriptions')
   const [admins] = useCollection('administrations')
