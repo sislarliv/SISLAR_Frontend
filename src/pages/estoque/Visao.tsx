@@ -2,14 +2,14 @@ import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { AlertTriangle, CalendarClock, Package, PackageX, ShieldAlert, TrendingDown } from 'lucide-react'
 import { useCollection } from '@/state/store'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { daysToExpiry, ITEM_KIND_LABEL, itemLabel, lotExpiry, stockLevel, usableQty } from '@/lib/supply'
 import { formatDate, plural } from '@/lib/format'
 import { Badge, Card, EmptyState, ErrorState, SectionTitle, SkeletonList, Stat } from '@/components/ui'
 import { ExpiryBadge, itemHref, LevelBadge, LOCATIONS, MovementList, qty, unitOf } from './shared'
 
 export default function Visao() {
-  const { status, retry } = useLoadState('estoque:visao')
+  const { status, retry } = useSupplyLoad('estoque')
   const [items] = useCollection('stockItems')
   const [movements] = useCollection('movements')
 

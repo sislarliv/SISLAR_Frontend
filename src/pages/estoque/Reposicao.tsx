@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { Check, CheckCircle2, Clock, PackageCheck, ShoppingCart, XCircle } from 'lucide-react'
 import { useCollection } from '@/state/store'
 import { useCan, useSession } from '@/state/session'
-import { useSupply } from '@/state/supply'
-import { useLoadState } from '@/hooks/useLoadState'
+import { API_GAP, useSupply } from '@/state/supply'
+import { useSupplyLoad } from '@/state/store'
 import { DENIED_REASON } from '@/lib/permissions'
 import { itemLabel, stockLevel, usableQty } from '@/lib/supply'
 import type { PurchaseRequest, StockItem } from '@/lib/supply-types'
@@ -27,9 +27,9 @@ function RequestSheet({ item, suggested, onClose }: { item: StockItem; suggested
   const [amount, setAmount] = useState(String(suggested))
   const [note, setNote] = useState('')
   const [error, setError] = useState<string>()
-  const submit = () => {
+  const submit = async () => {
     if (!user) return
-    const r = supply.requestPurchase({ itemId: item.id, qty: Number(amount), note, byId: user.id })
+    const r = await supply.requestPurchase({ itemId: item.id, qty: Number(amount), note, byId: user.id })
     if (!r.ok) return setError(r.error)
     toast.success('Solicitação enviada', `${itemLabel(item)} · ${qty(Number(amount))} ${unitOf(item, Number(amount))}`)
     onClose()
@@ -60,7 +60,7 @@ function RequestSheet({ item, suggested, onClose }: { item: StockItem; suggested
 }
 
 export default function Reposicao() {
-  const { status, retry } = useLoadState('estoque:reposicao')
+  const { status, retry } = useSupplyLoad('estoque')
   const can = useCan()
   const supply = useSupply()
   const { user } = useSession()
@@ -72,8 +72,8 @@ export default function Reposicao() {
   const [refuse, setRefuse] = useState<PurchaseRequest | null>(null)
   const [reason, setReason] = useState('')
   const [filter, setFilter] = useState('')
-  const canRequest = can('estoque.repor.solicitar')
-  const canDecide = can('estoque.repor.aprovar')
+  const canRequest = false
+  const canDecide = false
 
   const open = (id: string) => purchases.some((p) => p.itemId === id && (p.status === 'solicitada' || p.status === 'aprovada'))
   const suggestions = useMemo(
@@ -90,19 +90,19 @@ export default function Reposicao() {
   )
   const itemOf = (id: string) => items.find((i) => i.id === id)
 
-  const doApprove = () => {
+  const doApprove = async () => {
     if (!approve || !user) return
-    const r = supply.decidePurchase(approve.id, 'aprovada', user.id)
+    const r = await supply.decidePurchase(approve.id, 'aprovada', user.id)
     setApprove(null)
     if (!r.ok) return toast.error('Não foi possível aprovar', r.error)
     toast.success('Solicitação aprovada')
   }
-  const doRefuse = () => {
+  const doRefuse = async () => {
     if (!refuse || !user) return
     if (reason.trim().length < 5) return
     const id = refuse.id
     const text = reason.trim()
-    const r = supply.decidePurchase(id, 'cancelada', user.id)
+    const r = await supply.decidePurchase(id, 'cancelada', user.id)
     setRefuse(null)
     setReason('')
     if (!r.ok) return toast.error('Não foi possível recusar', r.error)
@@ -115,6 +115,9 @@ export default function Reposicao() {
 
   return (
     <div className="min-w-0 space-y-6">
+      <Alert tone="warn" title="Solicitações de compra ainda não existem na API">
+        A sugestão abaixo é calculada com os saldos reais da API. Registrar, aprovar ou recusar solicitações de compra depende de uma rota que a API do SISLAR ainda não oferece.
+      </Alert>
       <Card>
         <SectionTitle title="Sugestão de reposição" description="Itens zerados ou abaixo do mínimo. A quantidade apenas completa o mínimo: a decisão de comprar é sempre de uma pessoa." icon={<ShoppingCart />} />
         {suggestions.length === 0 ? (
@@ -133,7 +136,7 @@ export default function Reposicao() {
                 {open(item.id) ? (
                   <Badge tone="petrol" icon={<Clock />}>Solicitação em andamento</Badge>
                 ) : (
-                  <Button variant="secondary" onClick={() => setRequest({ item, suggested })} lockedReason={canRequest ? undefined : DENIED_REASON}>Solicitar compra</Button>
+                  <Button variant="secondary" onClick={() => setRequest({ item, suggested })} lockedReason={API_GAP}>Solicitar compra</Button>
                 )}
               </li>
             ))}
@@ -148,7 +151,6 @@ export default function Reposicao() {
             <SelectInput label="Filtrar status" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Todas" options={[{ value: 'abertas', label: 'Em aberto' }, { value: 'solicitada', label: 'Aguardando decisão' }, { value: 'aprovada', label: 'Aprovadas' }, { value: 'recebida', label: 'Recebidas' }, { value: 'cancelada', label: 'Recusadas ou canceladas' }]} />
           </div>
         </div>
-        {!canDecide && <p className="mb-3 text-sm text-ink-2">A aprovação ou recusa é feita por perfis com permissão de aprovar reposição.</p>}
         {history.length === 0 ? (
           <EmptyState icon={<ShoppingCart />} title="Nenhuma solicitação" description={filter ? 'Nenhuma solicitação com este status.' : 'As solicitações de compra aparecem aqui.'} compact />
         ) : (
@@ -173,8 +175,8 @@ export default function Reposicao() {
                   </div>
                   {p.status === 'solicitada' && (
                     <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                      <Button leftIcon={<Check className="size-5" />} onClick={() => setApprove(p)} lockedReason={canDecide ? undefined : DENIED_REASON}>Aprovar</Button>
-                      <Button variant="secondary" leftIcon={<XCircle className="size-5" />} onClick={() => { setReason(''); setRefuse(p) }} lockedReason={canDecide ? undefined : DENIED_REASON}>Recusar</Button>
+                      <Button leftIcon={<Check className="size-5" />} onClick={() => setApprove(p)} lockedReason={API_GAP}>Aprovar</Button>
+                      <Button variant="secondary" leftIcon={<XCircle className="size-5" />} onClick={() => { setReason(''); setRefuse(p) }} lockedReason={API_GAP}>Recusar</Button>
                     </div>
                   )}
                 </li>

@@ -4,7 +4,7 @@ import { ArrowLeftRight, Plus } from 'lucide-react'
 import { useCollection } from '@/state/store'
 import { useCan, useSession } from '@/state/session'
 import { useSupply } from '@/state/supply'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { DENIED_REASON } from '@/lib/permissions'
 import { daysToExpiry, fefoLots, itemLabel, lotExpiry, sumQty } from '@/lib/supply'
 import type { MovementType, StockItem, StockMovement } from '@/lib/supply-types'
@@ -94,9 +94,9 @@ function RegisterSheet({ presetItem, onClose }: { presetItem?: string; onClose: 
     if (!e) setStep((s) => s + 1)
   }
 
-  const submitNow = () => {
+  const submitNow = async () => {
     if (!item || !user) return
-    const r = supply.registerMovement({
+    const r = await supply.registerMovement({
       itemId: item.id,
       type,
       qty: n,
@@ -251,7 +251,7 @@ function RegisterSheet({ presetItem, onClose }: { presetItem?: string; onClose: 
 }
 
 export default function Movimentacoes() {
-  const { status, retry } = useLoadState('estoque:movimentacoes')
+  const { status, retry } = useSupplyLoad('estoque')
   const can = useCan()
   const [movements] = useCollection('movements')
   const [items] = useCollection('stockItems')
