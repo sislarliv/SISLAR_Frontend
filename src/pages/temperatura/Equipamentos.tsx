@@ -4,8 +4,8 @@ import { ChevronRight, Cpu, Pencil, Plus, Power } from 'lucide-react'
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, NoPermission, SelectInput, Sheet, SkeletonList, Switch, TextInput, useToast } from '@/components/ui'
 import { useCollection } from '@/state/store'
 import { useCan } from '@/state/session'
-import { useSupply } from '@/state/supply'
-import { useLoadState } from '@/hooks/useLoadState'
+import { API_GAP, useSupply } from '@/state/supply'
+import { useSupplyLoad } from '@/state/store'
 import { EQUIP_KIND_LABEL, fmtC, lastReading } from '@/lib/supply'
 import type { Equipment, EquipmentKind } from '@/lib/supply-types'
 import { StatusBadge, equipView, parseTemp } from './shared'
@@ -24,7 +24,7 @@ interface Form {
 const blank = (): Form => ({ name: '', kind: 'geladeira', location: '', contents: '', min: '2', max: '8', active: true })
 
 export default function Equipamentos() {
-  const { status, retry } = useLoadState('temp:equipamentos')
+  const { status, retry } = useSupplyLoad('temperatura')
   const [equipment] = useCollection('equipment')
   const [readings] = useCollection('readings')
   const [sensors] = useCollection('sensors')
@@ -50,7 +50,7 @@ export default function Equipamentos() {
   }
   const edit = (e: Equipment) => openForm({ id: e.id, name: e.name, kind: e.kind, location: e.location, contents: e.contents, min: String(e.minC).replace('.', ','), max: String(e.maxC).replace('.', ','), active: e.active, sensorId: e.sensorId })
 
-  const submit = (ev: FormEvent) => {
+  const submit = async (ev: FormEvent) => {
     ev.preventDefault()
     if (!form) return
     const er: Record<string, string> = {}
@@ -64,9 +64,8 @@ export default function Equipamentos() {
     setErrs(er)
     setFormErr('')
     if (Object.keys(er).length || min === null || max === null) return
-    const r = saveEquipment({ id: form.id, name: form.name.trim(), kind: form.kind, location: form.location.trim(), contents: form.contents.trim(), minC: min, maxC: max, sensorId: form.sensorId })
+    const r = await saveEquipment({ id: form.id, name: form.name.trim(), kind: form.kind, location: form.location.trim(), contents: form.contents.trim(), minC: min, maxC: max, sensorId: form.sensorId })
     if (!r.ok) return setFormErr(r.error)
-    if (!form.id && !form.active) setEquipmentActive(r.id, false)
     toast.success(form.id ? 'Equipamento atualizado' : 'Equipamento cadastrado', form.name.trim())
     setForm(null)
   }
@@ -106,8 +105,8 @@ export default function Equipamentos() {
                     <div className="col-span-2"><dt className="text-ink-3">Sensor</dt><dd className="flex items-center gap-1.5 font-bold text-ink"><Cpu className="size-4" aria-hidden />{sn ? `${sn.label} (${sn.serial})` : 'Sem sensor (leitura manual)'}</dd></div>
                   </dl>
                   <div className="mt-auto flex flex-col gap-2 min-[420px]:flex-row">
-                    <Button size="sm" variant="secondary" leftIcon={<Pencil className="size-4" />} onClick={() => edit(e)} lockedReason={lock}>Editar</Button>
-                    <Button size="sm" variant="secondary" leftIcon={<Power className="size-4" />} onClick={() => (e.active ? setToggle(e) : (setEquipmentActive(e.id, true), toast.success('Equipamento ativado', e.name)))} lockedReason={lock}>{e.active ? 'Desativar' : 'Ativar'}</Button>
+                    <Button size="sm" variant="secondary" leftIcon={<Pencil className="size-4" />} onClick={() => edit(e)} lockedReason={lock || API_GAP}>Editar</Button>
+                    <Button size="sm" variant="secondary" leftIcon={<Power className="size-4" />} onClick={() => setToggle(e)} lockedReason={lock || API_GAP}>{e.active ? 'Desativar' : 'Ativar'}</Button>
                     <Link to={e.id} className="inline-flex min-h-[var(--tap)] items-center justify-center gap-1 rounded-[var(--r-md)] px-3 font-bold text-primary hover:bg-primary-soft min-[420px]:ml-auto">Detalhes <ChevronRight className="size-4" aria-hidden /></Link>
                   </div>
                 </Card>
@@ -149,9 +148,9 @@ export default function Equipamentos() {
         description={`${toggle?.name} deixa de aparecer no painel e no checklist diário. As leituras e alertas anteriores continuam no histórico.`}
         confirmLabel="Desativar"
         onCancel={() => setToggle(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (toggle) {
-            const r = setEquipmentActive(toggle.id, false)
+            const r = await setEquipmentActive(toggle.id, false)
             if (r.ok) toast.success('Equipamento desativado', toggle.name)
             else toast.error('Não foi possível desativar', r.error)
           }

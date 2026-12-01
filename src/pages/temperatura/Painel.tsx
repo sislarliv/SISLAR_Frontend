@@ -4,13 +4,13 @@ import { AlertTriangle, CheckCircle2, Circle, ClipboardPlus, ChevronRight } from
 import { Alert, Button, Card, EmptyState, ErrorState, SkeletonList } from '@/components/ui'
 import { useCollection } from '@/state/store'
 import { useCan } from '@/state/session'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { REQUIRED_SLOTS, fmtC, lastReading, slotDone } from '@/lib/supply'
 import { formatDateTime, relativeTime } from '@/lib/format'
 import { PeriodPicker, ReadingSheet, StatusBadge, TempChart, equipView, type Period } from './shared'
 
 export default function Painel() {
-  const { status, retry } = useLoadState('temp:painel')
+  const { status, retry } = useSupplyLoad('temperatura')
   const [equipment] = useCollection('equipment')
   const [readings] = useCollection('readings')
   const [alerts] = useCollection('tempAlerts')

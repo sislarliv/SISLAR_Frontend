@@ -4,7 +4,7 @@ import { ClipboardPlus, Cpu } from 'lucide-react'
 import { Alert, Badge, Breadcrumbs, Button, Card, DataTable, EmptyState, ErrorState, Pagination, SectionTitle, SkeletonList, type Column } from '@/components/ui'
 import { useCollection } from '@/state/store'
 import { useCan } from '@/state/session'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { EQUIP_KIND_LABEL, fmtC, inRange, lastReading } from '@/lib/supply'
 import { staffName } from '@/data/staff'
 import { formatDateTime } from '@/lib/format'
@@ -16,7 +16,7 @@ const PAGE = 10
 
 export default function EquipamentoDetalhe() {
   const { equipmentId = '' } = useParams()
-  const { status, retry } = useLoadState(`temp:eq:${equipmentId}`)
+  const { status, retry } = useSupplyLoad('temperatura')
   const [equipment] = useCollection('equipment')
   const [readings] = useCollection('readings')
   const [alerts] = useCollection('tempAlerts')

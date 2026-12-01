@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Card, EmptyState, ErrorState, NoPermission, Selec
 import { useCollection } from '@/state/store'
 import { useCan, useSession } from '@/state/session'
 import { useSupply } from '@/state/supply'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { fmtC } from '@/lib/supply'
 import { staffName } from '@/data/staff'
 import { formatDateTime } from '@/lib/format'
@@ -18,7 +18,7 @@ export function AlertStatusBadge({ status }: { status: TempAlert['status'] }) {
 }
 
 export default function Alertas() {
-  const { status, retry } = useLoadState('temp:alertas')
+  const { status, retry } = useSupplyLoad('temperatura')
   const [alerts] = useCollection('tempAlerts')
   const [equipment] = useCollection('equipment')
   const can = useCan()
@@ -45,14 +45,14 @@ export default function Alertas() {
   const eqName = (id: string) => equipment.find((e) => e.id === id)?.name ?? 'Equipamento'
   const byId = user?.id ?? ''
 
-  const ack = (a: TempAlert) => {
-    const r = ackAlert(a.id, byId)
+  const ack = async (a: TempAlert) => {
+    const r = await ackAlert(a.id, byId)
     if (r.ok) toast.success('Alerta reconhecido', 'O reconhecimento ficou registrado no histórico.')
     else toast.error('Não foi possível reconhecer', r.error)
   }
-  const resolve = () => {
+  const resolve = async () => {
     if (!target) return
-    const r = resolveAlert(target.id, byId, action)
+    const r = await resolveAlert(target.id, byId, action)
     if (!r.ok) return setErr(r.error)
     toast.success('Alerta resolvido', 'A ação corretiva foi registrada.')
     setTarget(null)

@@ -150,7 +150,7 @@ export function ReadingSheet({ open, onClose, equipment, fixedEquipmentId }: { o
   const num = parseTemp(value)
   const out = !!eq && num !== null && !inRange(num, eq)
 
-  const submit = (ev: FormEvent) => {
+  const submit = async (ev: FormEvent) => {
     ev.preventDefault()
     const e: Record<string, string> = {}
     if (!eq) e.eq = 'Selecione o equipamento.'
@@ -163,7 +163,7 @@ export function ReadingSheet({ open, onClose, equipment, fixedEquipmentId }: { o
     setErrs(e)
     setFormErr('')
     if (Object.keys(e).length || !eq || num === null) return
-    const r = recordReading({ equipmentId: eq.id, valueC: num, at: toISO(date, time), source: 'manual', byId: user?.id, note })
+    const r = await recordReading({ equipmentId: eq.id, valueC: num, at: toISO(date, time), source: 'manual', byId: user?.id, note })
     if (!r.ok) {
       setFormErr(r.error)
       return
