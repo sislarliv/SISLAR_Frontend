@@ -4,7 +4,7 @@ import { useSession } from '@/state/session'
 import { MATRIX, PROFILE_DESCRIPTION, PROFILE_LABEL, hasPermission, profilesLabel } from '@/lib/permissions'
 import { MODULE_NAV } from '@/components/layout/nav-items'
 import type { ProfileId, Staff } from '@/lib/types'
-import { Avatar, Badge, Card, DemoTag } from '@/components/ui/display'
+import { Avatar, Badge, Card } from '@/components/ui/display'
 import { Button } from '@/components/ui/button'
 import { Checkbox, TextInput } from '@/components/ui/form'
 import { Alert, EmptyState, useToast } from '@/components/ui/feedback'
@@ -77,7 +77,7 @@ export default function Users() {
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<Staff | null>(null)
   const [creating, setCreating] = useState(false)
-  const [form, setForm] = useState({ name: '', email: '', sector: '' })
+  const [form, setForm] = useState({ name: '', email: '', sector: '', password: '' })
   const [errs, setErrs] = useState<Record<string, string>>({})
 
   const list = useMemo(() => {
@@ -85,17 +85,20 @@ export default function Users() {
     return staff.filter((s) => !n || `${s.name} ${s.email} ${s.sector} ${s.roleLabel}`.toLowerCase().includes(n))
   }, [staff, q])
 
-  const submitNew = (roles: ProfileId[]) => {
+  const submitNew = async (roles: ProfileId[]) => {
     const e: Record<string, string> = {}
     if (form.name.trim().length < 3) e.name = 'Informe o nome completo.'
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = 'Informe um e-mail válido.'
     if (!form.sector.trim()) e.sector = 'Informe o setor.'
+    if (form.password.length < 8) e.password = 'A senha inicial precisa de ao menos 8 caracteres.'
+    if (roles.length === 0) e.roles = 'Escolha ao menos uma função.'
     setErrs(e)
     if (Object.keys(e).length) return
-    const created = addStaff({ name: form.name.trim(), email: form.email.trim().toLowerCase(), sector: form.sector.trim(), roleLabel: profilesLabel(roles), profiles: roles })
-    toast.success('Usuário cadastrado', `${created.name} recebeu: ${profilesLabel(roles)}.`)
+    const r = await addStaff({ name: form.name.trim(), email: form.email.trim().toLowerCase(), sector: form.sector.trim(), roleLabel: profilesLabel(roles), profiles: roles, password: form.password })
+    if (!r.ok) return toast.error('Não foi possível cadastrar', r.error)
+    toast.success('Usuário cadastrado', `${r.staff.name} recebeu: ${profilesLabel(roles)}.`)
     setCreating(false)
-    setForm({ name: '', email: '', sector: '' })
+    setForm({ name: '', email: '', sector: '', password: '' })
   }
 
   return (
@@ -106,9 +109,6 @@ export default function Users() {
         description="Cadastre pessoas e defina uma ou mais funções para cada uma. Quem acumula funções enxerga a soma do que cada função permite."
         actions={<Button leftIcon={<Plus className="size-5" />} onClick={() => setCreating(true)}>Novo usuário</Button>}
       />
-      <Alert tone="info" title="Demonstração" className="mb-5">
-        As alterações valem só nesta sessão e não são gravadas. Em produção, cada mudança será validada e registrada pelo servidor. <DemoTag className="ml-1" />
-      </Alert>
 
       <div className="mb-4 max-w-xl">
         <TextInput label="Buscar usuário" type="search" icon={<Search className="size-5" />} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome, e-mail ou setor" />
@@ -148,8 +148,9 @@ export default function Users() {
             lockAdmin={edit.id === user?.id}
             saveLabel="Salvar funções"
             onCancel={() => setEdit(null)}
-            onSave={(r) => {
-              setStaffProfiles(edit.id, r)
+            onSave={async (r) => {
+              const res = await setStaffProfiles(edit.id, r)
+              if (!res.ok) return toast.error('Não foi possível salvar', res.error)
               toast.success('Funções atualizadas', `${edit.name}: ${profilesLabel(r)}.`)
               setEdit(null)
             }}
@@ -168,6 +169,8 @@ export default function Users() {
               <TextInput label="Nome completo" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={errs.name} />
               <TextInput label="E-mail institucional" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} error={errs.email} />
               <TextInput label="Setor" required value={form.sector} onChange={(e) => setForm({ ...form, sector: e.target.value })} error={errs.sector} />
+              <TextInput label="Senha inicial" type="password" required autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={errs.password} hint="A pessoa pode trocá-la depois em Meu perfil." />
+              {errs.roles && <Alert tone="danger" title="Funções">{errs.roles}</Alert>}
             </div>
           }
         />

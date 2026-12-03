@@ -4,7 +4,7 @@ import { Alert, Button, ChoiceGroup, EmptyState, ErrorState, ReadOnlyNotice, Seg
 import { useCollection } from '@/state/store'
 import { useCan, useSession } from '@/state/session'
 import { useSupply } from '@/state/supply'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { staffName } from '@/data/staff'
 import { DENIED_REASON } from '@/lib/permissions'
 import { dosesForToday, type DoseSlot } from '@/lib/supply'
@@ -26,7 +26,7 @@ const STATUS_OPTIONS = [
 ]
 
 export default function Administracao() {
-  const { status, retry } = useLoadState('farmacia:administracao')
+  const { status, retry } = useSupplyLoad('farmacia')
   const [prescriptions] = useCollection('prescriptions')
   const [admins] = useCollection('administrations')
   const [items] = useCollection('stockItems')
@@ -76,7 +76,7 @@ export default function Administracao() {
   const targetItem = target ? itemOf(target.prescription.itemId) : undefined
   const needsChecker = !!targetItem?.controlled && adminStatus === 'administrada'
 
-  const submit = () => {
+  const submit = async () => {
     if (!target) return
     const e: typeof error = {}
     if (adminStatus !== 'administrada' && reason.trim().length < 5) e.reason = 'Informe o motivo (mínimo de 5 caracteres).'
@@ -84,7 +84,7 @@ export default function Administracao() {
     setError(e)
     if (e.reason || e.checker) return
     setSaving(true)
-    const r = supply.recordAdministration({ prescriptionId: target.prescription.id, scheduledAt: target.scheduledAt, status: adminStatus, reason: adminStatus === 'administrada' ? undefined : reason, byId: user!.id, checkerId: needsChecker ? checkerId : undefined })
+    const r = await supply.recordAdministration({ prescriptionId: target.prescription.id, scheduledAt: target.scheduledAt, status: adminStatus, reason: adminStatus === 'administrada' ? undefined : reason, byId: user!.id, checkerId: needsChecker ? checkerId : undefined })
     setSaving(false)
     if (!r.ok) return toast.error('Não foi possível registrar', r.error)
     toast.success('Registro salvo', `${DOSE_LABEL[adminStatus]} · ${patientName(target.prescription.patientId)} às ${formatTime(target.scheduledAt)}. O registro não pode ser alterado.`)

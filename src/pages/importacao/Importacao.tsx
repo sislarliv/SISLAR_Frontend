@@ -4,7 +4,7 @@ import { Alert, Badge, Button, Card, ChoiceGroup, ConfirmDialog, DataTable, Empt
 import { useCollection } from '@/state/store'
 import { useCan, useSession } from '@/state/session'
 import { useSupply } from '@/state/supply'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { STOCK_TEMPLATE, TEMP_TEMPLATE, validateStockCsv, validateTempCsv, type ImportRow } from '@/lib/import'
 import { staffName } from '@/data/staff'
 import { formatDateTime } from '@/lib/format'
@@ -22,7 +22,7 @@ interface Validated {
 }
 
 export default function Importacao() {
-  const { status, retry } = useLoadState('importacao')
+  const { status, retry } = useSupplyLoad('estoque', 'temperatura')
   const can = useCan()
   const { user } = useSession()
   const { commitImport } = useSupply()
@@ -94,10 +94,10 @@ export default function Importacao() {
     setChecked(text)
   }
 
-  const commit = () => {
+  const commit = async () => {
     if (!v || !user) return
     const errors = errorRows.map((r) => `Linha ${r.line}: ${r.errors.join('; ')}`)
-    const r = commitImport({ kind, filename, byId: user.id, total: v.rows.length, errors, items: v.stock, readings: v.readings })
+    const r = await commitImport({ kind, filename, byId: user.id, total: v.rows.length, errors, items: v.stock, readings: v.readings })
     setConfirm(false)
     if (!r.ok) return toast.error('Importação não concluída', r.error)
     setResult({ imported: r.imported, total: v.rows.length, kind })
@@ -124,8 +124,8 @@ export default function Importacao() {
     <>
       {header}
       <div className="space-y-6">
-        <Alert tone="warn" title="Demonstração: dados em memória">
-          Nesta demonstração os dados importados ficam apenas na memória do navegador e somem ao recarregar a página. Linhas com erro não são gravadas: corrija a planilha e envie novamente. Em produção o servidor repetirá todas as validações.
+        <Alert tone="info" title="Gravação na API">
+          Cada linha válida é gravada na API do SISLAR, que repete todas as validações. Linhas com erro não são gravadas: corrija a planilha e envie novamente. O histórico de importações abaixo vale só para esta sessão.
         </Alert>
 
         <Card className="space-y-5">
@@ -228,7 +228,7 @@ export default function Importacao() {
         description={
           <>
             Serão importadas <strong>{valid}</strong> {valid === 1 ? 'linha válida' : 'linhas válidas'} de {KIND_LABEL[kind].toLowerCase()}.
-            {invalid > 0 && <> {invalid} {invalid === 1 ? 'linha com erro será ignorada' : 'linhas com erro serão ignoradas'}.</>} Registros que já existirem serão ignorados. Os dados ficam só em memória nesta demonstração.
+            {invalid > 0 && <> {invalid} {invalid === 1 ? 'linha com erro será ignorada' : 'linhas com erro serão ignoradas'}.</>} Registros que já existirem serão ignorados. Cada linha é enviada à API.
           </>
         }
       />

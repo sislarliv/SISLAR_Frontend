@@ -16,7 +16,7 @@ export default function FarmaciaLayout() {
   const items = tabs.filter((t) => t.show).map(({ show, ...t }) => (void show, t))
   return (
     <div className="min-w-0 space-y-5">
-      <PageHeader title="Farmácia" description="Medicação do dia, prescrições, catálogo de medicamentos e dispensações. Registros demonstrativos, sem checagem clínica automática." breadcrumbs={[{ label: 'Início', to: '/' }, { label: 'Farmácia' }]} />
+      <PageHeader title="Farmácia" description="Medicação do dia, prescrições, catálogo de medicamentos e dispensações. Dados da API do SISLAR." breadcrumbs={[{ label: 'Início', to: '/' }, { label: 'Farmácia' }]} />
       <Tabs items={items} label="Seções da farmácia" />
       <Outlet />
     </div>

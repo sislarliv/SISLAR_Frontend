@@ -8,6 +8,7 @@ export const EXPIRY_WARN_DAYS = 60
 /** dias até o vencimento (negativo = vencido) */
 export const daysToExpiry = (expiry: string) => diffDays(expiry + 'T12:00:00')
 export const lotExpiry = (l: Pick<StockLot, 'expiry'>): ExpiryState => {
+  if (!l.expiry) return 'ok'
   const d = daysToExpiry(l.expiry)
   return d < 0 ? 'vencido' : d <= EXPIRY_WARN_DAYS ? 'vencendo' : 'ok'
 }
@@ -25,7 +26,7 @@ export const worstExpiry = (item: StockItem): ExpiryState => {
   return 'ok'
 }
 /** Lotes em ordem FEFO (primeiro a vencer, primeiro a sair), sem vencidos e sem saldo zero */
-export const fefoLots = (item: StockItem) => item.lots.filter((l) => l.qty > 0 && lotExpiry(l) !== 'vencido').sort((a, b) => a.expiry.localeCompare(b.expiry))
+export const fefoLots = (item: StockItem) => item.lots.filter((l) => l.qty > 0 && lotExpiry(l) !== 'vencido').sort((a, b) => (a.expiry || '9999-12-31').localeCompare(b.expiry || '9999-12-31'))
 
 export const ITEM_KIND_LABEL: Record<StockItem['kind'], string> = {
   medicamento: 'Medicamento',
@@ -34,6 +35,7 @@ export const ITEM_KIND_LABEL: Record<StockItem['kind'], string> = {
   alimentacao: 'Alimentação e nutrição',
   limpeza: 'Limpeza',
   epi: 'EPI',
+  utilitario: 'Utilitário',
 }
 
 export const itemLabel = (i: Pick<StockItem, 'name' | 'strength'>) => (i.strength ? `${i.name} ${i.strength}` : i.name)

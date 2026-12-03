@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Accessibility, Bell, ChevronsLeft, ChevronsRight, CircleHelp, Hand, LogOut, Menu, ShieldCheck, UserRound } from 'lucide-react'
 import { useSession } from '@/state/session'
 import { useA11y } from '@/state/a11y'
 import { useCollection } from '@/state/store'
 import { profilesLabel } from '@/lib/permissions'
 import { cx } from '@/lib/format'
-import { Avatar, DemoTag } from '@/components/ui/display'
+import { Avatar } from '@/components/ui/display'
 import { Dropdown, Sheet } from '@/components/ui/overlay'
 import { Button } from '@/components/ui/button'
-import { useToast } from '@/components/ui/feedback'
 import { Brand } from './Logo'
 import { CORE_NAV, MODULE_NAV, SUPPLY_NAV, type NavItem } from './nav-items'
 
@@ -93,33 +92,6 @@ function UserCard({ collapsed }: { collapsed?: boolean }) {
   )
 }
 
-function ProfileSwitch({ className }: { className?: string }) {
-  const { user, staff, switchProfile } = useSession()
-  const nav = useNavigate()
-  const toast = useToast()
-  return (
-    <label className={cx('block', className)}>
-      <span className="sr-only">Perfil de demonstração</span>
-      <select
-        value={user?.id}
-        onChange={(e) => {
-          switchProfile(e.target.value)
-          const s = staff.find((x) => x.id === e.target.value)
-          toast.info(`Perfil alterado: ${s ? profilesLabel(s.profiles) : ''}`, 'Menus, rotas e ações foram atualizados.')
-          nav('/')
-        }}
-        className="min-h-11 w-full rounded-full border border-line-strong bg-surface px-4 text-sm font-semibold text-ink"
-      >
-        {staff.filter((s) => s.demo).map((s) => (
-          <option key={s.id} value={s.id}>
-            Demo: {profilesLabel(s.profiles)}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
 export default function AppShell() {
   const { user, logout } = useSession()
   const { openPanel, settings } = useA11y()
@@ -171,14 +143,12 @@ export default function AppShell() {
           </div>
           <div className="hidden min-w-0 items-center gap-3 lg:flex">
             <p className="truncate font-display text-xl font-extrabold text-ink">{pageTitle ?? 'SISLAR'}</p>
-            <DemoTag />
           </div>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <Link to="/perfil" className="hidden min-h-11 max-w-64 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-sm font-bold text-petrol-800 shadow-1 hover:border-primary xl:flex" title="Suas funções neste sistema">
               <ShieldCheck className="size-5 shrink-0 text-primary" aria-hidden />
               <span className="truncate">{profilesLabel(user.profiles)}</span>
             </Link>
-            <ProfileSwitch className="hidden w-52 2xl:block" />
             <span aria-hidden className="mx-1 hidden h-6 w-px bg-line xl:block" />
             <HeaderBtn label="Libras" onClick={() => openPanel('libras')}>
               <Hand className="size-6" aria-hidden />
@@ -278,10 +248,6 @@ export default function AppShell() {
             )}
           </div>
           <div className="space-y-3 border-t border-white/15 pt-4">
-            <div>
-              <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-white/70">Perfil de demonstração</p>
-              <ProfileSwitch />
-            </div>
             <Button variant="secondary" block leftIcon={<LogOut className="size-5" />} onClick={() => logout('manual')}>
               Sair
             </Button>

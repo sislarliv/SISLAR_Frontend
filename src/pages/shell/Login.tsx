@@ -1,14 +1,10 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router'
-import { Accessibility, ArrowRight, CircleCheck, ChevronRight, Eye, EyeOff, Hand, HeartHandshake, Lock, Mail, ShieldCheck, Users } from 'lucide-react'
+import { Link, Navigate, useLocation } from 'react-router'
+import { Accessibility, ArrowRight, CircleCheck, Eye, EyeOff, Hand, HeartHandshake, Lock, Mail, ShieldCheck } from 'lucide-react'
 import { useSession } from '@/state/session'
 import { useA11y } from '@/state/a11y'
-import { profilesLabel } from '@/lib/permissions'
 import { Brand } from '@/components/layout/Logo'
 import { Alert } from '@/components/ui/feedback'
-import { Button } from '@/components/ui/button'
-import { Sheet } from '@/components/ui/overlay'
-import { Avatar, DemoTag } from '@/components/ui/display'
 
 function LoginField({ label, icon, error, ok, trailing, ...rest }: { label: string; icon: ReactNode; error?: string; ok?: boolean; trailing?: ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
   const id = useId()
@@ -26,15 +22,13 @@ function LoginField({ label, icon, error, ok, trailing, ...rest }: { label: stri
 }
 
 export default function Login() {
-  const { user, staff, login, loginAs } = useSession()
+  const { user, login } = useSession()
   const { openPanel } = useA11y()
-  const nav = useNavigate()
   const loc = useLocation()
   const from = (loc.state as { from?: string } | null)?.from ?? '/'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
-  const [demoOpen, setDemoOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
   const [formError, setFormError] = useState<{ tone: 'danger' | 'warn'; title: string; text: string } | null>(null)
@@ -52,12 +46,10 @@ export default function Login() {
     if (Object.keys(next).length) return
     setLoading(true)
     const r = await login(email, password)
-    setLoading(false)
-    if (r.ok) nav(from, { replace: true })
-    else setFormError({ tone: r.reason === 'credenciais' ? 'danger' : 'warn', title: r.reason === 'credenciais' ? 'Não foi possível entrar' : r.reason === 'bloqueado' ? 'Acesso bloqueado' : 'Sem conexão com o servidor', text: r.message })
+    if (!r.ok) setLoading(false)
+    // Em caso de sucesso a sessão recarrega a página para buscar os dados reais.
+    if (!r.ok) setFormError({ tone: r.reason === 'credenciais' ? 'danger' : 'warn', title: r.reason === 'credenciais' ? 'Não foi possível entrar' : r.reason === 'bloqueado' ? 'Acesso bloqueado' : 'Sem conexão com o servidor', text: r.message })
   }
-
-  const demos = staff.filter((s) => s.demo)
 
   const pill = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-bold text-ink hover:bg-surface-2'
   const pillDark = 'inline-flex size-11 items-center justify-center rounded-full border border-white/30 bg-white/10 text-white hover:bg-white/20'
@@ -134,33 +126,9 @@ export default function Login() {
             </button>
           </form>
 
-          <div className="mt-auto pt-4 lg:mt-0 lg:pt-6">
-            <button type="button" onClick={() => setDemoOpen(true)} className="flex min-h-[var(--tap)] w-full items-center gap-3 rounded-[var(--r-lg)] border border-dashed border-line-strong bg-surface px-4 py-2 text-left hover:border-primary hover:bg-primary-soft">
-              <Users className="size-5 shrink-0 text-primary" aria-hidden />
-              <span className="min-w-0 flex-1 whitespace-nowrap text-base font-bold text-ink">Perfis de demonstração</span>
-              <span className="hidden shrink-0 min-[400px]:block"><DemoTag /></span>
-              <ChevronRight className="size-5 shrink-0 text-ink-2" aria-hidden />
-            </button>
-          </div>
         </div>
       </main>
 
-      <Sheet open={demoOpen} onClose={() => setDemoOpen(false)} title="Perfis de demonstração" description="Perfis fictícios para validar o que cada função enxerga. As regras definitivas de acesso ainda serão configuradas pela instituição." variant="drawer">
-        <ul className="grid grid-cols-1 gap-2">
-          {demos.map((s) => (
-            <li key={s.id}>
-              <button type="button" onClick={() => (loginAs(s.id), nav(from, { replace: true }))} className="flex min-h-[var(--tap)] w-full items-center gap-3 rounded-[var(--r-md)] border border-line px-3 py-2 text-left hover:border-primary hover:bg-primary-soft">
-                <Avatar name={s.name} size="sm" />
-                <span className="min-w-0 leading-tight">
-                  <span className="block text-sm font-bold text-ink">{profilesLabel(s.profiles)}</span>
-                  <span className="block text-xs text-ink-2">{s.name}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-4 text-xs text-ink-3">Para testar erros no login: e-mail começando com “bloqueado” (acesso bloqueado) ou “rede” (falha de conexão); senha “errada” (credenciais inválidas).</p>
-      </Sheet>
     </div>
   )
 }

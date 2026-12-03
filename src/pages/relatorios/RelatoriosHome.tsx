@@ -33,6 +33,7 @@ import { useLoadState } from '@/hooks/useLoadState'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { printNode } from '@/lib/print'
 import { useSession } from '@/state/session'
+import { useSupplyLoad } from '@/state/store'
 import { useCollection } from '@/state/store'
 
 type ReportType = 'idosos' | 'atendimentos' | 'medicamentos' | 'estoque' | 'visitas' | 'eventos' | 'equipe' | 'pae'
@@ -63,6 +64,8 @@ export default function RelatoriosHome() {
   const [to, setTo] = useState(dateKey(new Date()))
   const [statusFilter, setStatusFilter] = useState('')
   const [extraFilter, setExtraFilter] = useState('')
+  // Dados do Grupo 2 vêm da API; módulos sem permissão ficam vazios.
+  useSupplyLoad('farmacia', 'estoque', 'temperatura')
   const [stockItems] = useCollection('stockItems')
   const [movements] = useCollection('movements')
   const [administrations] = useCollection('administrations')

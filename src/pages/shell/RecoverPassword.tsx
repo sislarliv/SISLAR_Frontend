@@ -5,21 +5,26 @@ import { Brand } from '@/components/layout/Logo'
 import { Alert } from '@/components/ui/feedback'
 import { Button } from '@/components/ui/button'
 import { TextInput } from '@/components/ui/form'
+import { api, errorMessage } from '@/lib/api'
 
 export default function RecoverPassword() {
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string>()
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Informe um e-mail válido, como nome@instituicao.com.br.')
     setError(undefined)
     setLoading(true)
-    setTimeout(() => {
-      setLoading(false)
+    try {
+      await api('/api/auth/recuperar-senha', { method: 'POST', body: { email: email.trim().toLowerCase() }, skipAuthRedirect: true })
       setSent(true)
-    }, 1000)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setLoading(false)
+    }
   }
   return (
     <main id="conteudo" tabIndex={-1} className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10 outline-none">
@@ -32,7 +37,7 @@ export default function RecoverPassword() {
             </span>
             <h1 className="font-display text-2xl font-extrabold text-ink">Solicitação registrada</h1>
             <p className="text-base text-ink-2">
-              Se <strong>{email}</strong> estiver cadastrado, a administração receberá o pedido de nova senha. Nesta demonstração nenhuma mensagem é enviada: o envio por e-mail depende da integração do Grupo 1.
+              Se <strong>{email}</strong> estiver cadastrado, a administração receberá o pedido de nova senha.
             </p>
             <Button to="/login" block>
               Voltar ao login

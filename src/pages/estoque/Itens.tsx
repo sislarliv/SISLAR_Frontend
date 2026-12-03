@@ -3,8 +3,8 @@ import { Link, useSearchParams } from 'react-router'
 import { ArrowLeftRight, Package, Pencil, Plus, Power, Search, Snowflake, ShieldCheck } from 'lucide-react'
 import { useCollection } from '@/state/store'
 import { useCan } from '@/state/session'
-import { useSupply } from '@/state/supply'
-import { useLoadState } from '@/hooks/useLoadState'
+import { API_GAP, useSupply } from '@/state/supply'
+import { useSupplyLoad } from '@/state/store'
 import { DENIED_REASON } from '@/lib/permissions'
 import { daysToExpiry, ITEM_KIND_LABEL, itemLabel, lotExpiry, stockLevel, sumQty, usableQty, worstExpiry } from '@/lib/supply'
 import type { StockItem, StockLocation } from '@/lib/supply-types'
@@ -38,12 +38,12 @@ function ItemForm({ item, onClose }: { item?: StockItem; onClose: () => void }) 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
   const med = d.kind === 'medicamento'
 
-  const submit = () => {
+  const submit = async () => {
     const minQty = Number(d.minQty)
     if (d.name.trim().length < 2) return setErr('Informe o nome do item.')
     if (!d.unit.trim()) return setErr('Informe a unidade (ex.: caixa, frasco, comprimido).')
     if (!Number.isFinite(minQty) || minQty < 0) return setErr('O estoque mínimo deve ser zero ou maior.')
-    const r = supply.saveItem({
+    const r = await supply.saveItem({
       id: item?.id,
       name: d.name.trim(),
       kind: d.kind,
@@ -115,8 +115,8 @@ function ItemDetail({ item, onClose, onEdit }: { item: StockItem; onClose: () =>
   const manage = can('estoque.manage') ? undefined : DENIED_REASON
   const mover = can('estoque.movimentar') ? undefined : DENIED_REASON
 
-  const toggle = () => {
-    const r = supply.setItemActive(item.id, !item.active)
+  const toggle = async () => {
+    const r = await supply.setItemActive(item.id, !item.active)
     setConfirm(false)
     if (!r.ok) return toast.error('Não foi possível alterar', r.error)
     toast.success(item.active ? 'Item inativado' : 'Item reativado', itemLabel(item))
@@ -133,8 +133,8 @@ function ItemDetail({ item, onClose, onEdit }: { item: StockItem; onClose: () =>
         size="lg"
         footer={
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-            <Button variant="secondary" leftIcon={<Pencil className="size-5" />} onClick={onEdit} lockedReason={manage}>Editar</Button>
-            <Button variant="secondary" leftIcon={<Power className="size-5" />} onClick={() => setConfirm(true)} lockedReason={manage}>{item.active ? 'Inativar' : 'Reativar'}</Button>
+            <Button variant="secondary" leftIcon={<Pencil className="size-5" />} onClick={onEdit} lockedReason={manage ?? API_GAP}>Editar</Button>
+            <Button variant="secondary" leftIcon={<Power className="size-5" />} onClick={() => setConfirm(true)} lockedReason={manage ?? API_GAP}>{item.active ? 'Inativar' : 'Reativar'}</Button>
             <Button to={`/estoque/movimentacoes?novo=1&item=${item.id}`} leftIcon={<ArrowLeftRight className="size-5" />} disabled={!item.active} lockedReason={mover}>Registrar movimentação</Button>
           </div>
         }
@@ -203,7 +203,7 @@ function ItemDetail({ item, onClose, onEdit }: { item: StockItem; onClose: () =>
 }
 
 export default function Itens() {
-  const { status, retry } = useLoadState('estoque:itens')
+  const { status, retry } = useSupplyLoad('estoque')
   const can = useCan()
   const [items] = useCollection('stockItems')
   const [params, setParams] = useSearchParams()

@@ -42,6 +42,7 @@ import { PATIENTS } from '@/data/patients'
 import { useLoadState } from '@/hooks/useLoadState'
 import { formatDate, plural } from '@/lib/format'
 import { useSession } from '@/state/session'
+import { useSupplyLoad } from '@/state/store'
 import { useCollection } from '@/state/store'
 
 type Period = '7d' | '30d' | '90d' | 'custom'
@@ -130,6 +131,8 @@ export default function DashboardIndicadores() {
   const [to, setTo] = useState(dateKey(today))
   const { status, retry } = useLoadState(`dashboard-indicadores:${period}:${from}:${to}`)
 
+  // Dados do Grupo 2 vêm da API; módulos sem permissão ficam vazios.
+  useSupplyLoad('farmacia', 'estoque', 'temperatura')
   const [stockItems] = useCollection('stockItems')
   const [visits] = useCollection('visits')
   const [movements] = useCollection('movements')

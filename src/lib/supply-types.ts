@@ -1,12 +1,13 @@
 /** Tipos dos módulos E04 Farmácia, E05 Estoque, E06 Temperatura e E15 (parcial) Importação/Sensores. */
 
-export type ItemKind = 'medicamento' | 'insumo_enfermagem' | 'higiene' | 'alimentacao' | 'limpeza' | 'epi'
-export type StockLocation = 'Farmácia' | 'Almoxarifado central' | 'Posto de enfermagem' | 'Cozinha'
+export type ItemKind = 'medicamento' | 'insumo_enfermagem' | 'higiene' | 'alimentacao' | 'limpeza' | 'epi' | 'utilitario'
+/** Nome do local de armazenamento (vem do cadastro da API) */
+export type StockLocation = string
 
 export interface StockLot {
   id: string
   code: string
-  /** AAAA-MM-DD */
+  /** AAAA-MM-DD ('' quando o lote não tem validade) */
   expiry: string
   qty: number
   supplier?: string
@@ -63,7 +64,10 @@ export interface Dispensation {
 
 export type PrescriptionStatus = 'ativa' | 'suspensa' | 'encerrada'
 export interface Prescription {
+  /** id do ITEM da prescrição na API (item_prescricao) */
   id: string
+  /** id da prescrição na API (usado para suspender/encerrar) */
+  rxId?: string
   patientId: string
   itemId: string
   /** Texto da dose, ex.: "1 comprimido" */

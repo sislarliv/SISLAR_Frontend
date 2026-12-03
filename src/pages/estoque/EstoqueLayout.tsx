@@ -13,7 +13,7 @@ const TABS: TabItem[] = [
 export default function EstoqueLayout() {
   return (
     <div className="min-w-0">
-      <PageHeader title="Estoque e almoxarifado" description="Saldos por lote, validade, movimentações, contagens e reposição. Dados demonstrativos." />
+      <PageHeader title="Estoque e almoxarifado" description="Saldos por lote, validade, movimentações, contagens e reposição. Dados da API do SISLAR." />
       <Tabs items={TABS} label="Seções do estoque" className="mb-5" />
       <Outlet />
     </div>

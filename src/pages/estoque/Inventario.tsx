@@ -3,7 +3,7 @@ import { ArrowLeft, CheckCircle2, ClipboardCheck, Clock, Plus, XCircle } from 'l
 import { useCollection } from '@/state/store'
 import { useCan, useSession } from '@/state/session'
 import { useSupply } from '@/state/supply'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useSupplyLoad } from '@/state/store'
 import { DENIED_REASON } from '@/lib/permissions'
 import { itemLabel } from '@/lib/supply'
 import type { Inventory, StockLocation } from '@/lib/supply-types'
@@ -25,9 +25,9 @@ function StartSheet({ onClose, onStarted }: { onClose: () => void; onStarted: (i
   const [location, setLocation] = useState<string>('Almoxarifado central')
   const [title, setTitle] = useState('')
   const [error, setError] = useState<string>()
-  const submit = () => {
+  const submit = async () => {
     if (!user) return
-    const r = supply.startInventory({ title: title.trim() || `Contagem — ${location}`, location: location as StockLocation | 'Todos', byId: user.id })
+    const r = await supply.startInventory({ title: title.trim() || `Contagem — ${location}`, location: location as StockLocation | 'Todos', byId: user.id })
     if (!r.ok) return setError(r.error)
     toast.success('Contagem iniciada', location)
     onStarted(r.id)
@@ -78,15 +78,15 @@ function Counting({ inv, onBack }: { inv: Inventory; onBack: () => void }) {
     supply.setCount(inv.id, idx, v, justification)
   }
 
-  const close = () => {
+  const close = async () => {
     if (!user) return
-    const r = supply.closeInventory(inv.id, user.id)
+    const r = await supply.closeInventory(inv.id, user.id)
     setConfirmClose(false)
     if (!r.ok) return setError(r.error)
     toast.success('Inventário concluído', r.adjusted === 0 ? 'Nenhuma divergência.' : `${plural(r.adjusted, 'ajuste gerado', 'ajustes gerados')}.`)
   }
-  const cancel = () => {
-    const r = supply.cancelInventory(inv.id)
+  const cancel = async () => {
+    const r = await supply.cancelInventory(inv.id)
     setConfirmCancel(false)
     if (!r.ok) return setError(r.error)
     toast.info('Contagem cancelada', 'Nenhum saldo foi alterado.')
@@ -198,7 +198,7 @@ function Counting({ inv, onBack }: { inv: Inventory; onBack: () => void }) {
 }
 
 export default function Inventario() {
-  const { status, retry } = useLoadState('estoque:inventario')
+  const { status, retry } = useSupplyLoad('estoque')
   const can = useCan()
   const [inventories] = useCollection('inventories')
   const [openId, setOpenId] = useState<string | null>(null)

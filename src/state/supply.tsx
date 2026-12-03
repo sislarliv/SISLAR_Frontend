@@ -1,287 +1,309 @@
-import { useCallback, useMemo } from 'react'
-import { useStoreRaw, type StoreData } from './store'
+import { useMemo } from 'react'
+import { useStoreRaw, useSupplyRefresh } from './store'
+import { errorMessage } from '@/lib/api'
+import { fefoLots, itemLabel, lotExpiry, sumQty } from '@/lib/supply'
+import { staffName } from '@/data/staff'
+import { supplyApi } from '@/services/supply'
 import { uid } from '@/lib/format'
-import { fefoLots, inRange, lotExpiry, sumQty, itemLabel } from '@/lib/supply'
-import type { AdminStatus, Equipment, ImportLog, InventoryLine, MovementType, Prescription, PurchaseRequest, Sensor, StockItem, StockLocation, StockMovement, TempAlert, TempReading } from '@/lib/supply-types'
+import type { AdminStatus, Equipment, ImportLog, Inventory, InventoryLine, MovementType, Prescription, PurchaseRequest, Sensor, StockItem, StockLocation, TempReading } from '@/lib/supply-types'
 
 /**
- * Regras de negócio dos módulos de farmácia, estoque e temperatura, SIMULADAS no frontend.
- * Cada ação equivale a um endpoint da futura API (POST/PATCH) e deve ser revalidada no servidor:
- * saldo nunca negativo, lote vencido bloqueado para saída, dupla conferência de controlados e histórico imutável.
- * Nada é gravado em armazenamento do navegador: ao recarregar, os dados voltam ao estado demonstrativo.
+ * Ações dos módulos de farmácia, estoque e temperatura — todas gravam na API real e,
+ * depois de gravar, recarregam o módulo para a tela mostrar o que está no servidor.
+ * As validações aqui são só de preenchimento; as regras de negócio (saldo, lote vencido,
+ * faixa de temperatura, imutabilidade) são aplicadas pela API.
  */
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 const fail = (error: string) => ({ ok: false as const, error })
+/** Funcionalidades que ainda não têm rota na API */
+export const NOT_IN_API = 'Esta ação ainda não existe na API do SISLAR.'
+/** Texto curto para botões bloqueados por falta de rota na API */
+export const API_GAP = 'Ainda não disponível na API do SISLAR'
 
-type Apply<T> = (d: StoreData) => { next: StoreData; out: T } | { error: string }
+async function attempt<T extends object>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    return { ok: true, ...(await fn()) }
+  } catch (e) {
+    return fail(errorMessage(e))
+  }
+}
+const today = () => new Date().toISOString().slice(0, 10)
 
 export function useSupply() {
   const { data, setData } = useStoreRaw()
-
-  const run = useCallback(
-    <T extends object>(fn: Apply<T>): Result<T> => {
-      const r = fn(data)
-      if ('error' in r) return fail(r.error)
-      setData(r.next)
-      return { ok: true, ...r.out }
-    },
-    [data, setData],
-  )
+  const refresh = useSupplyRefresh()
 
   return useMemo(() => {
-    const itemOf = (d: StoreData, id: string) => d.stockItems.find((i) => i.id === id)
-
-    /** Aplica variação de saldo em um lote e registra a movimentação (histórico imutável). */
-    function applyDelta(d: StoreData, p: { itemId: string; lotId: string; delta: number; type: MovementType; reason: string; byId: string; document?: string; patientId?: string; note?: string; at?: string }) {
-      const item = itemOf(d, p.itemId)!
-      const items = d.stockItems.map((i) => (i.id !== p.itemId ? i : { ...i, lots: i.lots.map((l) => (l.id === p.lotId ? { ...l, qty: l.qty + p.delta } : l)) }))
-      const after = items.find((i) => i.id === p.itemId)!
-      const mv: StockMovement = { id: uid('mv'), itemId: p.itemId, lotId: p.lotId, type: p.type, delta: p.delta, balanceAfter: sumQty(after), reason: p.reason, document: p.document, patientId: p.patientId, byId: p.byId, at: p.at ?? new Date().toISOString(), note: p.note }
-      void item
-      return { items, mv }
-    }
+    const itemOf = (id: string) => data.stockItems.find((i) => i.id === id)
+    const checkerNote = (checkerId?: string, note?: string) => [checkerId ? `Conferido por ${staffName(checkerId)}` : '', note?.trim() ?? ''].filter(Boolean).join(' · ') || undefined
 
     return {
       /* ---------- Itens ---------- */
-      saveItem: (input: Omit<StockItem, 'id' | 'active' | 'lots'> & { id?: string }) =>
-        run<{ id: string }>((d) => {
-          if (input.name.trim().length < 2) return { error: 'Informe o nome do item.' }
-          if (!(input.minQty >= 0)) return { error: 'O estoque mínimo deve ser zero ou maior.' }
-          const dup = d.stockItems.find((i) => i.id !== input.id && i.name.trim().toLowerCase() === input.name.trim().toLowerCase() && (i.strength ?? '') === (input.strength ?? ''))
-          if (dup) return { error: 'Já existe um item com este nome e concentração.' }
-          if (input.id) return { next: { ...d, stockItems: d.stockItems.map((i) => (i.id === input.id ? { ...i, ...input, id: i.id, lots: i.lots, active: i.active } : i)) }, out: { id: input.id } }
-          const id = uid(input.kind === 'medicamento' ? 'm' : 'i')
-          return { next: { ...d, stockItems: [...d.stockItems, { ...input, id, active: true, lots: [] }] }, out: { id } }
-        }),
-      setItemActive: (id: string, active: boolean) =>
-        run<object>((d) => {
-          const it = itemOf(d, id)
-          if (!it) return { error: 'Item não encontrado.' }
-          if (!active && sumQty(it) > 0) return { error: 'Zere o saldo (saída, descarte ou ajuste) antes de inativar o item.' }
-          return { next: { ...d, stockItems: d.stockItems.map((i) => (i.id === id ? { ...i, active } : i)) }, out: {} }
-        }),
+      saveItem: async (input: Omit<StockItem, 'id' | 'active' | 'lots'> & { id?: string }): Promise<Result<{ id: string }>> => {
+        if (input.name.trim().length < 2) return fail('Informe o nome do item.')
+        if (!(input.minQty >= 0)) return fail('O estoque mínimo deve ser zero ou maior.')
+        if (input.id) return fail(`${NOT_IN_API} (edição de item cadastrado)`)
+        return attempt(async () => {
+          const r =
+            input.kind === 'medicamento'
+              ? await supplyApi.createMedicine({
+                  name: input.name.trim(),
+                  activeIngredient: (input.activeIngredient ?? input.name).trim(),
+                  form: (input.form ?? '').trim(),
+                  strength: (input.strength ?? '').trim(),
+                  unit: input.unit,
+                  minQty: input.minQty,
+                  location: input.location,
+                  coldChain: !!input.coldChain,
+                  controlled: !!input.controlled,
+                })
+              : await supplyApi.createItem({ name: input.name.trim(), category: input.kind, unit: input.unit, minQty: input.minQty, location: input.location })
+          await refresh('estoque', 'farmacia')
+          return { id: r.id }
+        })
+      },
+      setItemActive: async (_id: string, _active: boolean): Promise<Result> => fail(`${NOT_IN_API} (ativar/inativar item)`),
 
       /* ---------- Movimentações ---------- */
-      registerMovement: (p: { itemId: string; type: MovementType; qty: number; lotId?: string; newLot?: { code: string; expiry: string; supplier?: string }; reason: string; document?: string; patientId?: string; note?: string; byId: string; checkerId?: string; direction?: 'mais' | 'menos' }) =>
-        run<object>((d) => {
-          const item = itemOf(d, p.itemId)
-          if (!item) return { error: 'Selecione o item.' }
-          if (!item.active) return { error: 'Este item está inativo.' }
-          if (!Number.isInteger(p.qty) || p.qty <= 0) return { error: 'Informe uma quantidade inteira maior que zero.' }
-          if (!p.reason.trim()) return { error: 'Informe o motivo da movimentação.' }
-          if (p.type !== 'entrada' && item.controlled && (!p.checkerId || p.checkerId === p.byId)) return { error: 'Medicamento controlado exige conferência de um segundo profissional.' }
-          if (p.type === 'ajuste' && (p.note ?? '').trim().length < 8) return { error: 'Explique o ajuste no campo de observação (mín. 8 caracteres).' }
-          let cur = d
-          if (p.type === 'entrada') {
-            let lotId = p.lotId
-            if (!lotId) {
-              const nl = p.newLot
-              if (!nl || !nl.code.trim() || !nl.expiry) return { error: 'Informe o lote e a validade da entrada.' }
-              if (lotExpiry({ expiry: nl.expiry }) === 'vencido') return { error: 'Não é possível dar entrada em lote já vencido.' }
-              const exists = item.lots.find((l) => l.code.toLowerCase() === nl.code.trim().toLowerCase())
-              if (exists) lotId = exists.id
-              else {
-                lotId = uid('lot')
-                cur = { ...cur, stockItems: cur.stockItems.map((i) => (i.id === item.id ? { ...i, lots: [...i.lots, { id: lotId!, code: nl.code.trim(), expiry: nl.expiry, qty: 0, supplier: nl.supplier, receivedAt: new Date().toISOString() }] } : i)) }
-              }
-            }
-            const { items, mv } = applyDelta(cur, { itemId: item.id, lotId, delta: p.qty, type: 'entrada', reason: p.reason, byId: p.byId, document: p.document, note: p.note })
-            return { next: { ...cur, stockItems: items, movements: [mv, ...cur.movements] }, out: {} }
+      registerMovement: async (p: { itemId: string; type: MovementType; qty: number; lotId?: string; newLot?: { code: string; expiry: string; supplier?: string }; reason: string; document?: string; patientId?: string; note?: string; byId: string; checkerId?: string; direction?: 'mais' | 'menos' }): Promise<Result> => {
+        const item = itemOf(p.itemId)
+        if (!item) return fail('Selecione o item.')
+        if (!Number.isInteger(p.qty) || p.qty <= 0) return fail('Informe uma quantidade inteira maior que zero.')
+        if (p.reason.trim().length < 3) return fail('Informe o motivo da movimentação (mín. 3 caracteres).')
+        if (p.type !== 'entrada' && item.controlled && (!p.checkerId || p.checkerId === p.byId)) return fail('Medicamento controlado exige conferência de um segundo profissional.')
+        const reason = [p.reason.trim(), p.document ? `Doc. ${p.document}` : '', checkerNote(p.checkerId) ?? ''].filter(Boolean).join(' · ').slice(0, 200)
+        return attempt(async () => {
+          if (p.type === 'entrada' && !p.lotId) {
+            const nl = p.newLot
+            if (!nl || !nl.code.trim()) throw new Error('Informe o lote da entrada.')
+            if (nl.expiry && lotExpiry({ expiry: nl.expiry }) === 'vencido') throw new Error('Não é possível dar entrada em lote já vencido.')
+            const existing = item.lots.find((l) => l.code.toLowerCase() === nl.code.trim().toLowerCase())
+            if (existing) await supplyApi.move({ loteId: existing.id, type: 'entrada', qty: p.qty, reason })
+            else if (item.kind === 'medicamento') await supplyApi.addMedicineLot(item.id, { code: nl.code.trim(), expiry: nl.expiry || null, qty: p.qty, supplier: (nl.supplier ?? '').trim() || 'Não informado' })
+            else throw new Error(`${NOT_IN_API} (novo lote para item que não é medicamento — use um lote existente)`)
+          } else if (p.type === 'ajuste') {
+            const lot = item.lots.find((l) => l.id === p.lotId)
+            if (!lot) throw new Error('Selecione o lote.')
+            const counted = p.direction === 'mais' ? lot.qty + p.qty : lot.qty - p.qty
+            if (counted < 0) throw new Error(`Saldo insuficiente no lote ${lot.code}: ${lot.qty} ${item.unit}(s).`)
+            // A API faz ajuste por inventário: a contagem informada gera a movimentação de ajuste.
+            await supplyApi.inventory({ titulo: `Ajuste: ${p.reason.trim()}`.slice(0, 160), lines: [{ loteId: lot.id, quantidadeContada: counted, justificativa: (p.note ?? p.reason).trim().slice(0, 500) }] })
+          } else {
+            if (!p.lotId) throw new Error('Selecione o lote.')
+            await supplyApi.move({ loteId: p.lotId, type: p.type, qty: p.qty, reason })
           }
-          const lot = item.lots.find((l) => l.id === p.lotId)
-          if (!lot) return { error: 'Selecione o lote.' }
-          const delta = p.type === 'ajuste' ? (p.direction === 'mais' ? p.qty : -p.qty) : -p.qty
-          if (delta < 0 && -delta > lot.qty) return { error: `Saldo insuficiente no lote ${lot.code}: ${lot.qty} ${item.unit}(s).` }
-          if (p.type === 'saida' && lotExpiry(lot) === 'vencido') return { error: 'Lote vencido: use "Descarte" para retirá-lo do estoque.' }
-          const { items, mv } = applyDelta(cur, { itemId: item.id, lotId: lot.id, delta, type: p.type, reason: p.reason, byId: p.byId, document: p.document, patientId: p.patientId, note: p.note })
-          return { next: { ...cur, stockItems: items, movements: [mv, ...cur.movements] }, out: {} }
-        }),
+          await refresh('estoque', 'farmacia')
+          return {}
+        })
+      },
 
       /* ---------- Dispensação (E04) ---------- */
-      dispense: (p: { patientId: string; itemId: string; qty: number; prescriptionId?: string; byId: string; checkerId?: string; note?: string }) =>
-        run<{ lots: string[] }>((d) => {
-          const item = itemOf(d, p.itemId)
-          if (!item) return { error: 'Selecione o medicamento.' }
-          if (!p.patientId) return { error: 'Selecione o morador.' }
-          if (!Number.isInteger(p.qty) || p.qty <= 0) return { error: 'Informe uma quantidade inteira maior que zero.' }
-          if (item.controlled && (!p.checkerId || p.checkerId === p.byId)) return { error: 'Medicamento controlado exige conferência de um segundo profissional.' }
-          const rx = p.prescriptionId ? d.prescriptions.find((x) => x.id === p.prescriptionId) : undefined
-          if (p.prescriptionId && (!rx || rx.status !== 'ativa')) return { error: 'A prescrição selecionada não está ativa.' }
-          const lots = fefoLots(item)
-          const avail = lots.reduce((s, l) => s + l.qty, 0)
-          if (avail < p.qty) return { error: `Saldo utilizável insuficiente: ${avail} ${item.unit}(s) em lotes dentro da validade.` }
-          let left = p.qty
-          let cur = d
-          const used: string[] = []
-          const disp = []
-          for (const l of lots) {
-            if (left <= 0) break
-            const take = Math.min(left, l.qty)
-            left -= take
-            used.push(l.code)
-            const { items, mv } = applyDelta(cur, { itemId: item.id, lotId: l.id, delta: -take, type: 'saida', reason: 'Dispensação', byId: p.byId, patientId: p.patientId, note: p.note })
-            cur = { ...cur, stockItems: items, movements: [mv, ...cur.movements] }
-            disp.push({ id: uid('dp'), patientId: p.patientId, itemId: item.id, lotId: l.id, qty: take, prescriptionId: p.prescriptionId, byId: p.byId, checkerId: p.checkerId, at: new Date().toISOString(), note: p.note })
-          }
-          return { next: { ...cur, dispensations: [...disp, ...cur.dispensations] }, out: { lots: used } }
-        }),
+      dispense: async (p: { patientId: string; itemId: string; qty: number; prescriptionId?: string; byId: string; checkerId?: string; note?: string }): Promise<Result<{ lots: string[] }>> => {
+        const item = itemOf(p.itemId)
+        if (!item) return fail('Selecione o medicamento.')
+        if (!p.patientId) return fail('Selecione o morador.')
+        if (!Number.isInteger(p.qty) || p.qty <= 0) return fail('Informe uma quantidade inteira maior que zero.')
+        if (item.controlled && (!p.checkerId || p.checkerId === p.byId)) return fail('Medicamento controlado exige conferência de um segundo profissional.')
+        // FEFO: primeiro o lote que vence primeiro; a API valida saldo e validade de cada lote.
+        let left = p.qty
+        const plan: { lotId: string; code: string; qty: number }[] = []
+        for (const l of fefoLots(item)) {
+          if (left <= 0) break
+          const take = Math.min(left, l.qty)
+          plan.push({ lotId: l.id, code: l.code, qty: take })
+          left -= take
+        }
+        if (left > 0) return fail(`Saldo utilizável insuficiente: faltam ${left} ${item.unit}(s) em lotes dentro da validade.`)
+        return attempt(async () => {
+          for (const step of plan) await supplyApi.dispense({ lotId: step.lotId, patientId: p.patientId, qty: step.qty, itemPrescricaoId: p.prescriptionId, notes: checkerNote(p.checkerId, p.note) })
+          await refresh('farmacia', 'estoque')
+          return { lots: plan.map((s) => s.code) }
+        })
+      },
 
       /* ---------- Prescrições e administração (E04) ---------- */
-      savePrescription: (p: Omit<Prescription, 'id' | 'createdAt' | 'status'>) =>
-        run<{ id: string }>((d) => {
-          const item = itemOf(d, p.itemId)
-          if (!p.patientId) return { error: 'Selecione o morador.' }
-          if (!item || item.kind !== 'medicamento') return { error: 'Selecione um medicamento do catálogo.' }
-          if (!p.dose.trim()) return { error: 'Informe a dose conforme a prescrição.' }
-          if (p.times.length === 0) return { error: 'Informe ao menos um horário.' }
-          if (p.endDate && p.endDate < p.startDate) return { error: 'O término não pode ser anterior ao início.' }
-          const dup = d.prescriptions.find((x) => x.patientId === p.patientId && x.itemId === p.itemId && x.status === 'ativa')
-          if (dup) return { error: 'Já existe prescrição ativa deste medicamento para este morador. Encerre ou suspenda a anterior primeiro.' }
-          const id = uid('rx')
-          return { next: { ...d, prescriptions: [{ ...p, id, status: 'ativa', createdAt: new Date().toISOString() }, ...d.prescriptions] }, out: { id } }
-        }),
-      setPrescriptionStatus: (id: string, status: Prescription['status'], reason: string) =>
-        run<object>((d) => {
-          if (status !== 'ativa' && reason.trim().length < 5) return { error: 'Informe o motivo (mín. 5 caracteres).' }
-          return { next: { ...d, prescriptions: d.prescriptions.map((x) => (x.id === id ? { ...x, status, statusReason: status === 'ativa' ? undefined : reason.trim() } : x)) }, out: {} }
-        }),
-      recordAdministration: (p: { prescriptionId: string; scheduledAt: string; status: AdminStatus; reason?: string; byId: string; checkerId?: string }) =>
-        run<object>((d) => {
-          const rx = d.prescriptions.find((x) => x.id === p.prescriptionId)
-          if (!rx || rx.status !== 'ativa') return { error: 'Prescrição não está ativa.' }
-          if (d.administrations.some((a) => a.prescriptionId === p.prescriptionId && a.scheduledAt === p.scheduledAt)) return { error: 'Este horário já tem registro. Registros são imutáveis.' }
-          if (p.status !== 'administrada' && (p.reason ?? '').trim().length < 5) return { error: 'Informe o motivo (mín. 5 caracteres).' }
-          const item = itemOf(d, rx.itemId)
-          if (p.status === 'administrada' && item?.controlled && (!p.checkerId || p.checkerId === p.byId)) return { error: 'Medicamento controlado exige conferência de um segundo profissional.' }
-          return { next: { ...d, administrations: [{ id: uid('ad'), prescriptionId: rx.id, patientId: rx.patientId, itemId: rx.itemId, scheduledAt: p.scheduledAt, status: p.status, reason: p.reason?.trim() || undefined, byId: p.byId, checkerId: p.checkerId, at: new Date().toISOString() }, ...d.administrations] }, out: {} }
-        }),
+      savePrescription: async (p: Omit<Prescription, 'id' | 'createdAt' | 'status'>): Promise<Result<{ id: string }>> => {
+        const item = itemOf(p.itemId)
+        if (!p.patientId) return fail('Selecione o morador.')
+        if (!item || item.kind !== 'medicamento') return fail('Selecione um medicamento do catálogo.')
+        if (!p.dose.trim()) return fail('Informe a dose conforme a prescrição.')
+        if (p.times.length === 0) return fail('Informe ao menos um horário.')
+        if (p.endDate && p.endDate < p.startDate) return fail('O término não pode ser anterior ao início.')
+        return attempt(async () => {
+          const r = await supplyApi.createPrescription({
+            patientId: p.patientId,
+            startDate: p.startDate,
+            endDate: p.endDate || null,
+            itens: [{ produtoId: p.itemId, dose: p.dose.trim(), unidadesPorDose: p.unitsPerDose || 1, via: p.route, instrucoes: p.notes?.trim() || null, horarios: p.times }],
+          })
+          await refresh('farmacia')
+          return { id: r.id }
+        })
+      },
+      setPrescriptionStatus: async (id: string, status: Prescription['status'], reason: string): Promise<Result> => {
+        if (status !== 'ativa' && reason.trim().length < 5) return fail('Informe o motivo (mín. 5 caracteres).')
+        const rx = data.prescriptions.find((x) => x.id === id)
+        if (!rx?.rxId) return fail('Prescrição não encontrada.')
+        return attempt(async () => {
+          await supplyApi.setPrescriptionStatus(rx.rxId!, { status, motivo: reason.trim() || 'Reativada' })
+          await refresh('farmacia')
+          return {}
+        })
+      },
+      recordAdministration: async (p: { prescriptionId: string; scheduledAt: string; status: AdminStatus; reason?: string; byId: string; checkerId?: string }): Promise<Result> => {
+        const rx = data.prescriptions.find((x) => x.id === p.prescriptionId)
+        if (!rx || rx.status !== 'ativa') return fail('Prescrição não está ativa.')
+        if (p.status !== 'administrada' && (p.reason ?? '').trim().length < 5) return fail('Informe o motivo (mín. 5 caracteres).')
+        const item = itemOf(rx.itemId)
+        if (p.status === 'administrada' && item?.controlled && (!p.checkerId || p.checkerId === p.byId)) return fail('Medicamento controlado exige conferência de um segundo profissional.')
+        return attempt(async () => {
+          await supplyApi.administer({
+            itemPrescricaoId: rx.id,
+            scheduledAt: p.scheduledAt,
+            status: p.status,
+            quantidade: p.status === 'administrada' ? rx.unitsPerDose || 1 : undefined,
+            motivo: p.status === 'administrada' ? checkerNote(p.checkerId) : [p.reason?.trim(), checkerNote(p.checkerId)].filter(Boolean).join(' · '),
+          })
+          await refresh('farmacia')
+          return {}
+        })
+      },
 
-      /* ---------- Reposição ---------- */
-      requestPurchase: (p: { itemId: string; qty: number; note?: string; byId: string }) =>
-        run<object>((d) => {
-          if (!itemOf(d, p.itemId)) return { error: 'Selecione o item.' }
-          if (!Number.isInteger(p.qty) || p.qty <= 0) return { error: 'Informe uma quantidade inteira maior que zero.' }
-          if (d.purchases.some((x) => x.itemId === p.itemId && (x.status === 'solicitada' || x.status === 'aprovada'))) return { error: 'Já existe solicitação em andamento para este item.' }
-          return { next: { ...d, purchases: [{ id: uid('pr'), itemId: p.itemId, qty: p.qty, status: 'solicitada', requestedById: p.byId, at: new Date().toISOString(), note: p.note?.trim() || undefined } satisfies PurchaseRequest, ...d.purchases] }, out: {} }
-        }),
-      decidePurchase: (id: string, status: PurchaseRequest['status'], byId: string) =>
-        run<object>((d) => ({ next: { ...d, purchases: d.purchases.map((x) => (x.id === id ? { ...x, status, decidedById: byId } : x)) }, out: {} })),
+      /* ---------- Reposição (sem rota na API) ---------- */
+      requestPurchase: async (_p: { itemId: string; qty: number; note?: string; byId: string }): Promise<Result> => fail(`${NOT_IN_API} (solicitação de compra)`),
+      decidePurchase: async (_id: string, _status: PurchaseRequest['status'], _byId: string): Promise<Result> => fail(`${NOT_IN_API} (solicitação de compra)`),
 
-      /* ---------- Inventário ---------- */
-      startInventory: (p: { title: string; location: StockLocation | 'Todos'; byId: string }) =>
-        run<{ id: string }>((d) => {
-          if (p.title.trim().length < 3) return { error: 'Dê um título à contagem.' }
-          if (d.inventories.some((i) => i.status === 'em_andamento' && i.location === p.location)) return { error: 'Já existe contagem em andamento para este local.' }
-          const lines: InventoryLine[] = d.stockItems.filter((i) => i.active && (p.location === 'Todos' || i.location === p.location)).flatMap((i) => i.lots.filter((l) => l.qty > 0).map((l) => ({ itemId: i.id, lotId: l.id, systemQty: l.qty, countedQty: null })))
-          if (lines.length === 0) return { error: 'Não há lotes com saldo neste local.' }
-          const id = uid('inv')
-          return { next: { ...d, inventories: [{ id, title: p.title.trim(), location: p.location, startedAt: new Date().toISOString(), status: 'em_andamento', byId: p.byId, lines }, ...d.inventories] }, out: { id } }
-        }),
-      setCount: (invId: string, idx: number, counted: number | null, justification?: string) =>
-        run<object>((d) => ({ next: { ...d, inventories: d.inventories.map((inv) => (inv.id !== invId || inv.status !== 'em_andamento' ? inv : { ...inv, lines: inv.lines.map((l, i) => (i === idx ? { ...l, countedQty: counted, justification } : l)) })) }, out: {} })),
-      closeInventory: (invId: string, byId: string) =>
-        run<{ adjusted: number }>((d) => {
-          const inv = d.inventories.find((i) => i.id === invId)
-          if (!inv || inv.status !== 'em_andamento') return { error: 'Contagem não está em andamento.' }
-          if (inv.lines.some((l) => l.countedQty === null)) return { error: 'Conte todos os lotes antes de concluir.' }
-          const diffs = inv.lines.filter((l) => l.countedQty !== l.systemQty)
-          if (diffs.some((l) => (l.justification ?? '').trim().length < 5)) return { error: 'Justifique cada divergência (mín. 5 caracteres).' }
-          let cur = d
-          for (const l of diffs) {
-            const lot = itemOf(cur, l.itemId)?.lots.find((x) => x.id === l.lotId)
-            if (!lot) continue
-            const { items, mv } = applyDelta(cur, { itemId: l.itemId, lotId: l.lotId, delta: (l.countedQty as number) - lot.qty, type: 'ajuste', reason: `Inventário: ${inv.title}`, byId, note: l.justification })
-            cur = { ...cur, stockItems: items, movements: [mv, ...cur.movements] }
-          }
-          return { next: { ...cur, inventories: cur.inventories.map((i) => (i.id === invId ? { ...i, status: 'concluida', closedAt: new Date().toISOString() } : i)) }, out: { adjusted: diffs.length } }
-        }),
-      cancelInventory: (invId: string) => run<object>((d) => ({ next: { ...d, inventories: d.inventories.filter((i) => i.id !== invId || i.status !== 'em_andamento') }, out: {} })),
+      /* ---------- Inventário ----------
+       * A contagem em andamento é um rascunho na tela; ao concluir, vai inteira para POST /api/estoque/inventarios,
+       * que grava a contagem e gera os ajustes de saldo. */
+      startInventory: async (p: { title: string; location: StockLocation | 'Todos'; byId: string }): Promise<Result<{ id: string }>> => {
+        if (p.title.trim().length < 3) return fail('Dê um título à contagem.')
+        if (data.inventories.some((i) => i.status === 'em_andamento' && i.location === p.location)) return fail('Já existe contagem em andamento para este local.')
+        const lines: InventoryLine[] = data.stockItems
+          .filter((i) => i.active && (p.location === 'Todos' || i.location === p.location))
+          .flatMap((i) => i.lots.filter((l) => l.qty > 0).map((l) => ({ itemId: i.id, lotId: l.id, systemQty: l.qty, countedQty: null })))
+        if (lines.length === 0) return fail('Não há lotes com saldo neste local.')
+        const id = uid('inv')
+        const inv: Inventory = { id, title: p.title.trim(), location: p.location, startedAt: new Date().toISOString(), status: 'em_andamento', byId: p.byId, lines }
+        setData((d) => ({ ...d, inventories: [inv, ...d.inventories] }))
+        return { ok: true, id }
+      },
+      setCount: async (invId: string, idx: number, counted: number | null, justification?: string): Promise<Result> => {
+        setData((d) => ({ ...d, inventories: d.inventories.map((inv) => (inv.id !== invId || inv.status !== 'em_andamento' ? inv : { ...inv, lines: inv.lines.map((l, i) => (i === idx ? { ...l, countedQty: counted, justification } : l)) })) }))
+        return { ok: true }
+      },
+      closeInventory: async (invId: string, _byId: string): Promise<Result<{ adjusted: number }>> => {
+        const inv = data.inventories.find((i) => i.id === invId)
+        if (!inv || inv.status !== 'em_andamento') return fail('Contagem não está em andamento.')
+        if (inv.lines.some((l) => l.countedQty === null)) return fail('Conte todos os lotes antes de concluir.')
+        const diffs = inv.lines.filter((l) => l.countedQty !== l.systemQty)
+        if (diffs.some((l) => (l.justification ?? '').trim().length < 5)) return fail('Justifique cada divergência (mín. 5 caracteres).')
+        return attempt(async () => {
+          await supplyApi.inventory({ titulo: inv.title, lines: inv.lines.map((l) => ({ loteId: l.lotId, quantidadeContada: l.countedQty as number, justificativa: l.justification?.trim() || undefined })) })
+          setData((d) => ({ ...d, inventories: d.inventories.map((i) => (i.id === invId ? { ...i, status: 'concluida', closedAt: new Date().toISOString() } : i)) }))
+          await refresh('estoque', 'farmacia')
+          return { adjusted: diffs.length }
+        })
+      },
+      cancelInventory: async (invId: string): Promise<Result> => {
+        setData((d) => ({ ...d, inventories: d.inventories.filter((i) => i.id !== invId || i.status !== 'em_andamento') }))
+        return { ok: true }
+      },
 
       /* ---------- Temperatura (E06) ---------- */
-      saveEquipment: (p: Omit<Equipment, 'id' | 'active'> & { id?: string }) =>
-        run<{ id: string }>((d) => {
-          if (p.name.trim().length < 3) return { error: 'Informe o nome do equipamento.' }
-          if (!Number.isFinite(p.minC) || !Number.isFinite(p.maxC)) return { error: 'Informe a faixa mínima e máxima.' }
-          if (p.minC >= p.maxC) return { error: 'A temperatura mínima deve ser menor que a máxima.' }
-          if (p.id) return { next: { ...d, equipment: d.equipment.map((e) => (e.id === p.id ? { ...e, ...p, id: e.id, active: e.active } : e)) }, out: { id: p.id } }
-          const id = uid('eq')
-          return { next: { ...d, equipment: [...d.equipment, { ...p, id, active: true }] }, out: { id } }
+      saveEquipment: async (p: Omit<Equipment, 'id' | 'active'> & { id?: string }): Promise<Result<{ id: string }>> => {
+        if (p.name.trim().length < 3) return fail('Informe o nome do equipamento.')
+        if (!Number.isFinite(p.minC) || !Number.isFinite(p.maxC)) return fail('Informe a faixa mínima e máxima.')
+        if (p.minC >= p.maxC) return fail('A temperatura mínima deve ser menor que a máxima.')
+        if (p.id) return fail(`${NOT_IN_API} (edição de equipamento)`)
+        return attempt(async () => {
+          const r = await supplyApi.createEquipment({ name: p.name.trim(), location: p.location.trim(), kind: p.kind, minTemp: p.minC, maxTemp: p.maxC, content: p.contents.trim() || undefined })
+          await refresh('temperatura')
+          return { id: r.id }
+        })
+      },
+      setEquipmentActive: async (_id: string, _active: boolean): Promise<Result> => fail(`${NOT_IN_API} (ativar/inativar equipamento)`),
+      recordReading: async (p: { equipmentId: string; valueC: number; at?: string; source: TempReading['source']; byId?: string; note?: string }): Promise<Result<{ outOfRange: boolean; alertId?: string }>> => {
+        const eq = data.equipment.find((e) => e.id === p.equipmentId)
+        if (!eq) return fail('Selecione o equipamento.')
+        if (!Number.isFinite(p.valueC)) return fail('Valor de temperatura inválido.')
+        return attempt(async () => {
+          const r = await supplyApi.reading({ equipmentId: eq.id, sensorId: p.source === 'sensor' ? eq.sensorId : undefined, value: p.valueC, at: p.at, note: p.note?.trim() || undefined })
+          await refresh('temperatura')
+          return { outOfRange: !!r.alert, alertId: r.alert?.id }
+        })
+      },
+      ackAlert: async (id: string, byId: string, reason?: string): Promise<Result> =>
+        attempt(async () => {
+          await supplyApi.ackAlert(id, (reason?.trim() || `Ocorrência reconhecida por ${staffName(byId)}`).slice(0, 500))
+          await refresh('temperatura')
+          return {}
         }),
-      setEquipmentActive: (id: string, active: boolean) => run<object>((d) => ({ next: { ...d, equipment: d.equipment.map((e) => (e.id === id ? { ...e, active } : e)) }, out: {} })),
-      recordReading: (p: { equipmentId: string; valueC: number; at?: string; source: TempReading['source']; byId?: string; note?: string }) =>
-        run<{ outOfRange: boolean; alertId?: string }>((d) => {
-          const eq = d.equipment.find((e) => e.id === p.equipmentId)
-          if (!eq) return { error: 'Selecione o equipamento.' }
-          if (!Number.isFinite(p.valueC) || p.valueC < -60 || p.valueC > 80) return { error: 'Valor de temperatura inválido.' }
-          const at = p.at ?? new Date().toISOString()
-          if (+new Date(at) > Date.now() + 60000) return { error: 'A data/hora da leitura não pode estar no futuro.' }
-          const out = !inRange(p.valueC, eq)
-          if (out && p.source === 'manual' && (p.note ?? '').trim().length < 5) return { error: 'Leitura fora da faixa configurada: descreva a observação (mín. 5 caracteres).' }
-          const rd: TempReading = { id: uid('rd'), equipmentId: eq.id, at, valueC: p.valueC, source: p.source, byId: p.byId, note: p.note?.trim() || undefined }
-          let alerts = d.tempAlerts
-          let alertId: string | undefined
-          if (out && !alerts.some((a) => a.equipmentId === eq.id && a.status !== 'resolvido')) {
-            const al: TempAlert = { id: uid('ta'), equipmentId: eq.id, readingId: rd.id, at, valueC: p.valueC, minC: eq.minC, maxC: eq.maxC, status: 'aberto' }
-            alertId = al.id
-            alerts = [al, ...alerts]
-          }
-          const sensors = p.source === 'sensor' && eq.sensorId ? d.sensors.map((s) => (s.id === eq.sensorId ? { ...s, lastSeenAt: at } : s)) : d.sensors
-          return { next: { ...d, readings: [rd, ...d.readings], tempAlerts: alerts, sensors }, out: { outOfRange: out, alertId } }
-        }),
-      ackAlert: (id: string, byId: string) => run<object>((d) => ({ next: { ...d, tempAlerts: d.tempAlerts.map((a) => (a.id === id && a.status === 'aberto' ? { ...a, status: 'reconhecido', ackById: byId, ackAt: new Date().toISOString() } : a)) }, out: {} })),
-      resolveAlert: (id: string, byId: string, action: string) =>
-        run<object>((d) => {
-          if (action.trim().length < 15) return { error: 'Descreva a ação corretiva realizada (mín. 15 caracteres).' }
-          return { next: { ...d, tempAlerts: d.tempAlerts.map((a) => (a.id === id && a.status !== 'resolvido' ? { ...a, status: 'resolvido', ackById: a.ackById ?? byId, ackAt: a.ackAt ?? new Date().toISOString(), resolvedById: byId, resolvedAt: new Date().toISOString(), action: action.trim() } : a)) }, out: {} }
-        }),
+      resolveAlert: async (id: string, byId: string, action: string): Promise<Result> => {
+        if (action.trim().length < 15) return fail('Descreva a ação corretiva realizada (mín. 15 caracteres).')
+        const al = data.tempAlerts.find((a) => a.id === id)
+        return attempt(async () => {
+          if (al?.status === 'aberto') await supplyApi.ackAlert(id, `Ocorrência reconhecida por ${staffName(byId)}`)
+          await supplyApi.alertAction(id, action.trim())
+          await supplyApi.resolveAlert(id, action.trim())
+          await refresh('temperatura')
+          return {}
+        })
+      },
 
       /* ---------- Sensores (E15 parcial) ---------- */
-      saveSensor: (p: Omit<Sensor, 'id' | 'active' | 'lastSeenAt' | 'battery'> & { id?: string }) =>
-        run<{ id: string }>((d) => {
-          if (p.label.trim().length < 3) return { error: 'Informe um nome para o sensor.' }
-          if (!p.serial.trim()) return { error: 'Informe o número de série.' }
-          if (d.sensors.some((s) => s.id !== p.id && s.serial.toLowerCase() === p.serial.trim().toLowerCase())) return { error: 'Já existe sensor com este número de série.' }
-          if (!(p.intervalMin >= 1 && p.intervalMin <= 1440)) return { error: 'Intervalo deve estar entre 1 e 1440 minutos.' }
-          const id = p.id ?? uid('sn')
-          let sensors = p.id ? d.sensors.map((s) => (s.id === id ? { ...s, ...p, id, serial: p.serial.trim(), label: p.label.trim() } : s)) : [...d.sensors, { ...p, id, serial: p.serial.trim(), label: p.label.trim(), active: true } as Sensor]
-          let equipment = d.equipment.map((e) => (e.sensorId === id && e.id !== p.equipmentId ? { ...e, sensorId: undefined } : e))
-          if (p.equipmentId) {
-            equipment = equipment.map((e) => (e.id === p.equipmentId ? { ...e, sensorId: id } : e))
-            sensors = sensors.map((s) => (s.id !== id && s.equipmentId === p.equipmentId ? { ...s, equipmentId: undefined } : s))
-          }
-          return { next: { ...d, sensors, equipment }, out: { id } }
-        }),
-      setSensorActive: (id: string, active: boolean) => run<object>((d) => ({ next: { ...d, sensors: d.sensors.map((s) => (s.id === id ? { ...s, active } : s)) }, out: {} })),
+      saveSensor: async (p: Omit<Sensor, 'id' | 'active' | 'lastSeenAt' | 'battery'> & { id?: string }): Promise<Result<{ id: string }>> => {
+        if (p.label.trim().length < 3) return fail('Informe um nome para o sensor.')
+        if (p.id) return fail(`${NOT_IN_API} (edição de sensor)`)
+        if (!p.equipmentId) return fail('Na API, todo sensor precisa estar vinculado a um equipamento.')
+        if (!(p.intervalMin >= 1 && p.intervalMin <= 1440)) return fail('Intervalo deve estar entre 1 e 1440 minutos.')
+        return attempt(async () => {
+          const r = await supplyApi.addSensor(p.equipmentId!, { code: (p.serial.trim() || p.label.trim()).slice(0, 80), protocol: p.protocol, intervalMinutes: p.intervalMin })
+          await refresh('temperatura')
+          return { id: r.id }
+        })
+      },
+      setSensorActive: async (_id: string, _active: boolean): Promise<Result> => fail(`${NOT_IN_API} (ativar/inativar sensor)`),
 
-      /* ---------- Importação (E15 parcial) ---------- */
-      commitImport: (p: { kind: ImportLog['kind']; filename: string; byId: string; total: number; errors: string[]; items?: Omit<StockItem, 'id' | 'active'>[]; readings?: { equipmentId: string; at: string; valueC: number }[] }) =>
-        run<{ imported: number }>((d) => {
-          let cur = d
-          let imported = 0
-          if (p.kind === 'estoque') {
-            for (const it of p.items ?? []) {
-              if (cur.stockItems.some((x) => x.name.toLowerCase() === it.name.toLowerCase() && (x.strength ?? '') === (it.strength ?? ''))) {
-                p.errors.push(`${it.name}: já existe no cadastro e foi ignorado`)
-                continue
+      /* ---------- Importação (E15 parcial): cada linha válida vira uma chamada à API ---------- */
+      commitImport: async (p: { kind: ImportLog['kind']; filename: string; byId: string; total: number; errors: string[]; items?: Omit<StockItem, 'id' | 'active'>[]; readings?: { equipmentId: string; at: string; valueC: number }[] }): Promise<Result<{ imported: number }>> => {
+        let imported = 0
+        const errors = [...p.errors]
+        if (p.kind === 'estoque') {
+          for (const it of p.items ?? []) {
+            try {
+              const lot = it.lots[0]
+              if (it.kind === 'medicamento') {
+                const med = await supplyApi.createMedicine({ name: it.name, activeIngredient: it.activeIngredient ?? it.name, form: it.form ?? 'Não informado', strength: it.strength ?? '-', unit: it.unit, minQty: it.minQty, location: it.location, coldChain: !!it.coldChain, controlled: !!it.controlled })
+                if (lot && lot.qty > 0) await supplyApi.addMedicineLot(med.id, { code: lot.code, expiry: lot.expiry || null, qty: lot.qty, supplier: lot.supplier || 'Importação' })
+              } else {
+                await supplyApi.createItem({ name: it.name, category: it.kind, unit: it.unit, minQty: it.minQty, location: it.location, qty: lot?.qty, lotCode: lot?.code, expiry: lot?.expiry || null })
               }
-              cur = { ...cur, stockItems: [...cur.stockItems, { ...it, id: uid(it.kind === 'medicamento' ? 'm' : 'i'), active: true }] }
               imported++
+            } catch (e) {
+              errors.push(`${itemLabel(it)}: ${errorMessage(e)}`)
             }
-          } else {
-            const fresh = (p.readings ?? []).filter((r) => !cur.readings.some((x) => x.equipmentId === r.equipmentId && x.at === r.at))
-            const rds: TempReading[] = fresh.map((r) => ({ id: uid('rd'), equipmentId: r.equipmentId, at: r.at, valueC: r.valueC, source: 'importacao', byId: p.byId }))
-            imported = rds.length
-            let alerts = cur.tempAlerts
-            for (const rd of rds.sort((a, b) => a.at.localeCompare(b.at))) {
-              const eq = cur.equipment.find((e) => e.id === rd.equipmentId)!
-              if (!inRange(rd.valueC, eq) && !alerts.some((a) => a.equipmentId === eq.id && a.status !== 'resolvido')) alerts = [{ id: uid('ta'), equipmentId: eq.id, readingId: rd.id, at: rd.at, valueC: rd.valueC, minC: eq.minC, maxC: eq.maxC, status: 'aberto' }, ...alerts]
-            }
-            cur = { ...cur, readings: [...rds, ...cur.readings], tempAlerts: alerts }
           }
-          const log: ImportLog = { id: uid('im'), kind: p.kind, filename: p.filename, at: new Date().toISOString(), byId: p.byId, total: p.total, imported, rejected: p.total - imported, errors: p.errors }
-          return { next: { ...cur, imports: [log, ...cur.imports] }, out: { imported } }
-        }),
+          await refresh('estoque', 'farmacia')
+        } else {
+          for (const r of p.readings ?? []) {
+            try {
+              await supplyApi.reading({ equipmentId: r.equipmentId, value: r.valueC, at: r.at, note: `Importado de ${p.filename}` })
+              imported++
+            } catch (e) {
+              errors.push(`${r.at}: ${errorMessage(e)}`)
+            }
+          }
+          await refresh('temperatura')
+        }
+        // O histórico de importações ainda não existe na API: fica registrado apenas nesta sessão.
+        const log: ImportLog = { id: uid('im'), kind: p.kind, filename: p.filename, at: new Date().toISOString(), byId: p.byId, total: p.total, imported, rejected: p.total - imported, errors }
+        setData((d) => ({ ...d, imports: [log, ...d.imports] }))
+        return { ok: true, imported }
+      },
       itemLabel,
+      sumQty,
+      today,
     }
-  }, [run])
+  }, [data, setData, refresh])
 }
