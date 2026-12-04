@@ -1,0 +1,58 @@
+{
+  "generatedAt": "2026-12-04T20:22:00-03:00",
+  "generatedOnPlatform": "win32",
+  "projectType": "webapp",
+  "setup": [],
+  "assertions": [
+    {
+      "name": "typescript-no-emit",
+      "kind": "process",
+      "command": "pnpm.cmd",
+      "args": ["exec", "tsc", "--noEmit"],
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "production-build",
+      "kind": "process",
+      "command": "pnpm.cmd",
+      "args": ["run", "build"],
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "tests-pass",
+      "kind": "process",
+      "command": "pnpm.cmd",
+      "args": ["test"],
+      "verificationMethod": "test-results",
+      "expected": "0",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "local-app-serves-home",
+      "kind": "http-probe",
+      "startCommand": "pnpm.cmd",
+      "startArgs": ["run", "dev", "--port", "8448"],
+      "url": "http://127.0.0.1:8448/",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 120
+    },
+    {
+      "name": "production-api-safe-read-probes",
+      "kind": "process",
+      "command": "node",
+      "args": [
+        "--input-type=module",
+        "-e",
+        "const base='https://api-sislar.onrender.com';const health=await fetch(base+'/api/health');if(!health.ok)throw new Error('health status '+health.status);const data=await health.json();if(data.status!=='ok'||data.database!=='up')throw new Error('health/database not ready');for(const path of ['/api/farmacia/medicamentos','/api/farmacia/prescricoes','/api/farmacia/administracoes','/api/farmacia/dispensacoes','/api/estoque/itens','/api/estoque/movimentacoes','/api/temperatura/equipamentos','/api/temperatura/alertas']){const response=await fetch(base+path);if(response.status!==401)throw new Error(path+' returned '+response.status+' without credentials');}const cors=await fetch(base+'/api/health',{method:'OPTIONS',headers:{Origin:'https://sislar.onrender.com','Access-Control-Request-Method':'GET'}});if(cors.status!==204||cors.headers.get('access-control-allow-origin')!=='https://sislar.onrender.com')throw new Error('CORS preflight failed');"
+      ],
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 90
+    }
+  ]
+}
