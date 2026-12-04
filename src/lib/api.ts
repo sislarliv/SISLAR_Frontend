@@ -64,6 +64,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
   if (token) headers.Authorization = `Bearer ${token}`
 
   let res: Response
+  let text: string
   try {
     res = await fetch(buildUrl(path, opts.query), {
       method: opts.method ?? 'GET',
@@ -71,6 +72,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       signal: ctrl.signal,
     })
+    text = await res.text()
   } catch (e) {
     const aborted = (e as Error)?.name === 'AbortError'
     throw new ApiError(0, aborted ? 'O servidor demorou demais para responder. Tente novamente em instantes.' : 'Não conseguimos falar com o servidor. Verifique a conexão e tente novamente.')
@@ -78,7 +80,6 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
     clearTimeout(timer)
   }
 
-  const text = await res.text()
   let data: unknown = null
   if (text) {
     try {

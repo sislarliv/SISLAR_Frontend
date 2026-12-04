@@ -2,7 +2,7 @@
  * Serviços dos módulos do Grupo 2 — Farmácia (E04), Estoque/Almoxarifado (E05) e Temperatura (E06).
  * Cada função chama a API real e converte a resposta para os tipos usados pelas telas (adapters).
  */
-import { api, list } from '@/lib/api'
+import { ApiError, api, list } from '@/lib/api'
 import type {
   AdminStatus,
   Administration,
@@ -258,8 +258,9 @@ export async function loadTemperatura() {
   let alerts: ApiAlerta[] = []
   try {
     alerts = await list<ApiAlerta>('/api/temperatura/alertas')
-  } catch {
+  } catch (e) {
     // Perfil sem `temperatura.alertas`: usa as ocorrências que vêm no detalhe de cada equipamento.
+    if (!(e instanceof ApiError) || e.status !== 403) throw e
     alerts = details.flatMap((d) =>
       d.alerts.map((a) => ({ id: a.id, situacao: a.situacao as ApiAlerta['situacao'], equipamentoId: d.id, medidoEm: a.medidoEm, temperaturaC: a.temperaturaC, limiteMinimoC: d.minTemp, limiteMaximoC: d.maxTemp })),
     )
