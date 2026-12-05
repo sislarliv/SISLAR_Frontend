@@ -4,7 +4,6 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Boxes,
-  CalendarCheck,
   CalendarClock,
   CalendarX2,
   CheckCircle2,
@@ -37,7 +36,7 @@ import {
   type Tone,
 } from '@/components/ui'
 import { addDays, dateKey } from '@/data/agenda'
-import { atendimentosOf } from '@/data/atendimentos'
+import IndicadoresOperacionais from './IndicadoresOperacionais'
 import { PATIENTS } from '@/data/patients'
 import { useLoadState } from '@/hooks/useLoadState'
 import { formatDate, plural } from '@/lib/format'
@@ -152,22 +151,12 @@ export default function DashboardIndicadores() {
   const periodError = period === 'custom' && (!from || !to || from > to) ? 'A data final deve ser igual ou posterior à data inicial.' : undefined
   const inRange = (value: string) => value.slice(0, 10) >= range.from && value.slice(0, 10) <= range.to
 
-  const appointments = useMemo(() => PATIENTS.flatMap((patient) => atendimentosOf(patient.id)), [])
-  const filteredAppointments = appointments.filter((item) => inRange(item.date))
   const filteredMovements = movements.filter((item) => inRange(item.at))
   const filteredAdministrations = administrations.filter((item) => inRange(item.scheduledAt))
   const filteredInventories = inventories.filter((item) => inRange(item.closedAt ?? item.startedAt))
   const filteredVisits = visits.filter((item) => inRange(item.date))
   const filteredOccurrences = occurrences.filter((item) => inRange(item.at))
   const filteredTempAlerts = tempAlerts.filter((item) => inRange(item.at))
-
-  const appointmentCounts = {
-    previsto: filteredAppointments.filter((item) => item.status === 'agendado' || item.status === 'reagendado').length,
-    realizado: filteredAppointments.filter((item) => item.status === 'realizado').length,
-    cancelado: filteredAppointments.filter((item) => item.status === 'cancelado').length,
-    pendente: filteredAppointments.filter((item) => item.status === 'nao_realizado').length,
-  }
-  const appointmentTotal = Object.values(appointmentCounts).reduce((sum, value) => sum + value, 0)
 
   const medicationItems = stockItems.filter((item) => item.active && item.kind === 'medicamento')
   const quantityOf = (item: (typeof stockItems)[number]) => item.lots.reduce((sum, lot) => sum + lot.qty, 0)
@@ -202,8 +191,8 @@ export default function DashboardIndicadores() {
   const attentionTotal = attentionOccurrences.length + openTemperatureAlerts.length + medicationPending.length + lowStock.length
 
   const periodHasResults =
-    filteredAppointments.length + filteredMovements.length + filteredAdministrations.length + filteredInventories.length + filteredVisits.length + filteredOccurrences.length + filteredTempAlerts.length > 0
-  const hasSourceData = PATIENTS.length + stockItems.length + appointments.length + visits.length > 0
+    filteredMovements.length + filteredAdministrations.length + filteredInventories.length + filteredVisits.length + filteredOccurrences.length + filteredTempAlerts.length > 0
+  const hasSourceData = PATIENTS.length + stockItems.length + visits.length > 0
   const rangeLabel = `${formatDate(`${range.from}T12:00:00`)} a ${formatDate(`${range.to}T12:00:00`)}`
 
   if (!can('modulo.dashboard')) return <NoPermission what="o Dashboard e Indicadores" />
@@ -231,6 +220,8 @@ export default function DashboardIndicadores() {
           </div>
         )}
       </Card>
+
+      {!periodError && <IndicadoresOperacionais query={{ inicio: range.from, fim: range.to }} />}
 
       {status === 'loading' ? (
         <SkeletonList count={5} lines={3} />
@@ -285,21 +276,6 @@ export default function DashboardIndicadores() {
           )}
 
           <div className="grid gap-5 xl:grid-cols-2">
-            <Card>
-              <SectionTitle
-                title="Atendimentos"
-                description={`${plural(appointmentTotal, 'registro', 'registros')} no período selecionado.`}
-                icon={<CalendarCheck />}
-                action={<SectionInfo label="Atendimentos" explanation="Previsto inclui agendados e reagendados. Pendente corresponde a atendimentos marcados como não realizados. Todos os valores respeitam o período selecionado." />}
-              />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Distribution label="Previstos" value={appointmentCounts.previsto} total={appointmentTotal} tone="petrol" icon={<CalendarClock className="size-4" />} />
-                <Distribution label="Realizados" value={appointmentCounts.realizado} total={appointmentTotal} tone="ok" icon={<CheckCircle2 className="size-4" />} />
-                <Distribution label="Cancelados" value={appointmentCounts.cancelado} total={appointmentTotal} tone="neutral" icon={<CalendarX2 className="size-4" />} />
-                <Distribution label="Pendentes" value={appointmentCounts.pendente} total={appointmentTotal} tone="warn" icon={<CircleAlert className="size-4" />} />
-              </div>
-            </Card>
-
             <Card>
               <SectionTitle
                 title="Medicamentos"

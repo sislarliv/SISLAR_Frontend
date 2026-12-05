@@ -128,7 +128,10 @@ export default function IdosoDetalhe() {
         description={`${elder.code} · ${ageFrom(elder.birthDate)} anos`}
         breadcrumbs={[{ label: 'Cadastro de idosos', to: '/modulos/idosos' }, { label: elder.socialName || elder.name }]}
         actions={
-          can('idoso.manage') ? <Button to={`/modulos/idosos/${elder.id}/editar`} leftIcon={<Pencil className="size-5" />}>Editar cadastro</Button> : undefined
+          <>
+            {(can('agenda.visualizar') || can('atendimento-clinico.visualizar') || can('fisioterapia.visualizar')) && <Button variant="secondary" to={`/modulos/idosos/${elder.id}/atendimentos`}>Histórico de atendimentos</Button>}
+            {can('idoso.manage') && <Button to={`/modulos/idosos/${elder.id}/editar`} leftIcon={<Pencil className="size-5" />}>Editar cadastro</Button>}
+          </>
         }
       />
 

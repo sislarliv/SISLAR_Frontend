@@ -32,11 +32,17 @@ export const SUPPLY_NAV: NavItem[] = [
   { id: 'temperatura', label: 'Temperatura', to: '/temperatura', icon: Thermometer, perm: 'modulo.temperatura' },
 ]
 const SUPPLY_IDS = new Set(['farmacia', 'estoque', 'temperatura', 'migracao'])
+const GROUP_ACCESS: Record<string, Permission[]> = {
+  agenda: ['modulo.agenda', 'agenda.visualizar'],
+  funcionarios: ['equipe.visualizar', 'tarefas.visualizar'],
+  medicina: ['atendimento-clinico.visualizar'],
+  fisioterapia: ['fisioterapia.visualizar'],
+}
 
 export const MODULE_NAV: NavItem[] = PLATFORM_MODULES.filter((m) => !SUPPLY_IDS.has(m.id)).map((m) => ({
   id: m.id,
   label: m.label,
   to: m.id === 'agenda' ? '/agenda' : m.id === 'fisioterapia' ? '/fisioterapia' : m.id === 'medicina' ? '/medicina' : m.id === 'funcionarios' ? '/equipe' : `/modulos/${m.id}`,
   icon: ICONS[m.icon] ?? Users,
-  perm: `modulo.${m.id}` as Permission,
+  ...(GROUP_ACCESS[m.id] ? { anyOf: GROUP_ACCESS[m.id] } : { perm: `modulo.${m.id}` as Permission }),
 }))

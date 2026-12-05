@@ -1,13 +1,15 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { Bell, BellOff, Hand, Languages, RotateCcw, Type, Check } from 'lucide-react'
 import { useA11y, FONT_LABELS, LINE_LABELS } from '@/state/a11y'
-import { useCollection } from '@/state/store'
+import { notificationPath, useNotifications } from '@/state/notifications'
+import { errorMessage } from '@/lib/api'
 import { Sheet } from '@/components/ui/overlay'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/form'
 import { SegmentedControl } from '@/components/ui/nav'
 import { Alert, EmptyState } from '@/components/ui/feedback'
-import { Badge, DemoTag } from '@/components/ui/display'
+import { Badge } from '@/components/ui/display'
 import { relativeTime, cx } from '@/lib/format'
 
 /** Painéis globais: acessibilidade, Libras e notificações. Disponíveis também no login. */
@@ -96,10 +98,10 @@ function LibrasPanel({ open, onClose }: { open: boolean; onClose: () => void }) 
 }
 
 function NotificationsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [list, setList] = useCollection('notifications')
+  const { notifications: list, pending, error, saving, refresh, mark } = useNotifications()
+  useEffect(() => { if (open) void refresh() }, [open, refresh])
   const unread = list.filter((n) => !n.read).length
-  const markAll = () => setList((l) => l.map((n) => ({ ...n, read: true })))
-  const mark = (id: string) => setList((l) => l.map((n) => (n.id === id ? { ...n, read: true } : n)))
+  const markAll = () => { void mark(list.filter((n) => !n.read).map((n) => n.id)) }
   const sorted = [...list].sort((a, b) => +new Date(b.at) - +new Date(a.at))
   return (
     <Sheet
@@ -110,21 +112,22 @@ function NotificationsPanel({ open, onClose }: { open: boolean; onClose: () => v
       title="Notificações"
       description={unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Tudo em dia'}
       footer={
-        <Button variant="secondary" block leftIcon={<Check className="size-5" />} onClick={markAll} disabled={!unread}>
+        <Button variant="secondary" block leftIcon={<Check className="size-5" />} onClick={markAll} disabled={!unread || saving}>
           Marcar todas como lidas
         </Button>
       }
     >
-      {sorted.length === 0 ? (
-        <EmptyState icon={<BellOff />} title="Nenhuma notificação" description="Avisos sobre evoluções, ocorrências, PAE e POP aparecerão aqui." compact />
+      {error != null && <p role="alert" className="mb-2 text-sm text-red-800">{errorMessage(error)} <button type="button" className="underline" onClick={() => void refresh()}>Tentar novamente</button></p>}
+      {pending ? <p role="status">Carregando notificações…</p> : sorted.length === 0 ? (
+        <EmptyState icon={<BellOff />} title="Nenhuma notificação" description="Lembretes e alertas da instituição aparecerão aqui." compact />
       ) : (
         <ul className="space-y-2">
           {sorted.map((n) => (
             <li key={n.id}>
               <Link
-                to={n.to}
+                to={notificationPath(n.link)}
                 onClick={() => {
-                  mark(n.id)
+                  if (!n.read) void mark([n.id])
                   onClose()
                 }}
                 data-surface
@@ -137,7 +140,7 @@ function NotificationsPanel({ open, onClose }: { open: boolean; onClose: () => v
                       {n.title}
                       {!n.read && <Badge tone="petrol">Nova</Badge>}
                     </p>
-                    <p className="mt-0.5 text-sm text-ink-2">{n.text}</p>
+                    <p className="mt-0.5 text-sm text-ink-2">{n.body}</p>
                     <p className="mt-1 text-xs font-semibold text-ink-3">{relativeTime(n.at)}</p>
                   </div>
                 </div>
@@ -146,10 +149,6 @@ function NotificationsPanel({ open, onClose }: { open: boolean; onClose: () => v
           ))}
         </ul>
       )}
-      <p className="mt-4 flex items-center gap-2 text-xs text-ink-3">
-        <DemoTag /> Avisos apenas dentro do sistema. Envio por e-mail, SMS ou WhatsApp ainda não foi definido.
-      </p>
     </Sheet>
   )
 }
-

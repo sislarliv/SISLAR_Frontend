@@ -61,6 +61,9 @@ export type Permission =
   | 'idoso.signal.view'
   | 'idoso.signal.manage'
   | 'acomodacao.manage'
+  | `agenda.${'visualizar' | 'criar' | 'editar' | 'administrar'}`
+  | `equipe.${'visualizar' | 'criar' | 'editar' | 'administrar' | 'excluir'}`
+  | `${'atendimento-clinico' | 'fisioterapia' | 'tarefas'}.${'visualizar' | 'criar' | 'editar' | 'administrar'}`
   | `modulo.${string}`
 
 const CLINICAL_READ: Permission[] = ['prontuario.view', 'evolucao.view', 'vitais.view', 'ocorrencia.view', 'documento.view', 'documento.download', 'plano.view']

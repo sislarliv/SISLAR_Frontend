@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Accessibility, Bell, ChevronsLeft, ChevronsRight, CircleHelp, Hand, LogOut, Menu, ShieldCheck, UserRound } from 'lucide-react'
 import { useSession } from '@/state/session'
 import { useA11y } from '@/state/a11y'
-import { useCollection } from '@/state/store'
+import { useNotifications } from '@/state/notifications'
 import { profilesLabel } from '@/lib/permissions'
 import { cx } from '@/lib/format'
 import { Avatar } from '@/components/ui/display'
@@ -15,7 +15,7 @@ import { CORE_NAV, MODULE_NAV, SUPPLY_NAV, type NavItem } from './nav-items'
 function useVisibleNav() {
   const { can } = useSession()
   const core = CORE_NAV.filter((i) => (i.anyOf ? i.anyOf.some((p) => can(p)) : !i.perm || can(i.perm)))
-  const modules = MODULE_NAV.filter((i) => i.perm && can(i.perm))
+  const modules = MODULE_NAV.filter((i) => i.anyOf ? i.anyOf.some((perm) => can(perm)) : i.perm && can(i.perm))
   const supply = SUPPLY_NAV.filter((i) => i.perm && can(i.perm))
   return { core, modules, supply }
 }
@@ -95,7 +95,7 @@ function UserCard({ collapsed }: { collapsed?: boolean }) {
 export default function AppShell() {
   const { user, logout } = useSession()
   const { openPanel, settings } = useA11y()
-  const [notifs] = useCollection('notifications')
+  const { notifications: notifs } = useNotifications()
   const unread = notifs.filter((n) => !n.read).length
   const [more, setMore] = useState(false)
   const [collapsed, setCollapsed] = useState(false)

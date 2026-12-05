@@ -65,6 +65,7 @@ export const toPatient = (p: ApiPatient): Patient => ({
 
 /** Sessão restaurada no boot (antes de montar o app). */
 export let bootUser: ApiUser | null = null
+export let bootExpired = false
 export const setBootUser = (u: ApiUser | null) => {
   bootUser = u
 }
@@ -79,7 +80,10 @@ export async function bootstrap(): Promise<void> {
     const { user } = await api<{ user: ApiUser }>('/api/auth/eu')
     bootUser = user
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) setToken(null)
+    if (e instanceof ApiError && e.status === 401) {
+      setToken(null)
+      bootExpired = true
+    }
     bootUser = null
     if (e instanceof ApiError && e.status === 401) return
     throw e

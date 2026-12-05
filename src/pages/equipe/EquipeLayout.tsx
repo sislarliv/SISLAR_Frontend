@@ -1,17 +1,25 @@
-import { useMemo, useState } from 'react'
 import { Outlet } from 'react-router'
-import { buildSeedMembers, buildSeedPresence } from '@/data/equipe'
-import { buildSeedTasks } from '@/data/tarefas'
-import { EquipeContext } from './shared'
+import { Tabs } from '@/components/ui'
+import { useCan } from '@/state/session'
+
+const links = [
+  { id: 'equipe', label: 'Colaboradores', to: '/equipe', end: true },
+  { id: 'especialidades', label: 'Especialidades', to: '/equipe/especialidades' },
+  { id: 'escalas', label: 'Escalas', to: '/equipe/escalas' },
+  { id: 'presenca', label: 'Presenças', to: '/equipe/presenca' },
+]
+
+const taskLinks = [
+  { id: 'tarefas', label: 'Tarefas', to: '/equipe/tarefas', end: true },
+  { id: 'minhas', label: 'Minhas tarefas', to: '/equipe/tarefas/minhas' },
+  { id: 'atrasadas', label: 'Atrasadas', to: '/equipe/tarefas/atrasadas' },
+]
 
 export default function EquipeLayout() {
-  const [members, setMembers] = useState(() => buildSeedMembers())
-  const [presence, setPresence] = useState(() => buildSeedPresence(buildSeedMembers()))
-  const [tasks, setTasks] = useState(() => buildSeedTasks())
-  const value = useMemo(() => ({ members, setMembers, presence, setPresence, tasks, setTasks }), [members, presence, tasks])
-  return (
-    <EquipeContext.Provider value={value}>
-      <div className="min-w-0"><Outlet /></div>
-    </EquipeContext.Provider>
-  )
+  const can = useCan()
+  const tabs = [
+    ...(can('equipe.visualizar') ? links : []),
+    ...(can('tarefas.visualizar') ? taskLinks : []),
+  ]
+  return <div className="space-y-5">{tabs.length > 0 && <Tabs label="Seções da equipe" items={tabs} />}<Outlet /></div>
 }

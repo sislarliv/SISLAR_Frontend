@@ -1,5 +1,5 @@
 import AgendaView from './AgendaView'
 
 export default function AgendaGeral() {
-  return <AgendaView />
+  return <AgendaView view="geral" />
 }

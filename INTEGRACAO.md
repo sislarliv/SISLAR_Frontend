@@ -73,13 +73,18 @@ Para logar, use um usuário que existe no banco da API. A primeira conexão do d
 | `seed.ts` (evoluções, sinais vitais, ocorrências, documentos, planos) | `/api/prontuarios/:patientId/...` |
 | `pae.ts` | `/api/pae` |
 | `pop.ts` | `/api/pop` |
-| `notifications.ts` | `/api/notificacoes` |
 | `elders.ts` (acomodações) | `/api/idosos`, `/api/quartos` |
 | `visits.ts` | `/api/visitas` |
 | `emergencies.ts` | `/api/emergencias` |
-| `agenda.ts`, `consultas.ts`, `atendimentos.ts` | `/api/agenda`, `/api/atendimentos`, rotas do Grupo 3 (agendamentos) |
-| `medicina.ts`, `odonto.ts`, `fisioterapia.ts`, `equipe.ts`, `tarefas.ts` | Rotas do Grupo 3 (`clinico`, `fisioterapia`, `escalas`, `colaboradores`, `tarefas`) |
 | `reports.ts`, `modules.ts`, `events.ts` | `/api/relatorios/*`, `/api/modulos` |
+
+## Verificação do Grupo 3
+
+As telas do Grupo 3 usam `/api/agendamentos` e os demais contratos publicados em `/api/openapi.json`. Prepare uma API local com a carga de demonstração em um PostgreSQL descartável, conforme `docs/integracao-frontend-grupo3.md` no repositório da API. Configure `VITE_API_URL=http://localhost:3333` antes de iniciar o Vite.
+
+Na raiz do frontend, execute `npm.cmd test`, `npx.cmd tsc --noEmit` e `npm.cmd run build`. Para verificar os fluxos no navegador, instale o Playwright em um diretório de teste. Defina `SISLAR_PLAYWRIGHT` com o caminho absoluto do `node_modules/playwright/index.mjs` dessa instalação e `SISLAR_TEST_PASSWORD` com a senha da carga local. O comando é `node scripts/verificar-integracao.mjs`. Use `SISLAR_BROWSER_CHANNEL=msedge` para usar o Edge instalado ou instale o Chromium do Playwright. As URLs locais padrão são `http://127.0.0.1:8443` e `http://localhost:3333`.
+
+Ative os jobs da API com `JOBS_ENABLED=true` para verificar a entrega na caixa de notificações. A política adicional de visualização por idoso ainda depende de `podeVerIdoso()` no servidor. Os formulários buscam idosos ativos pelo cadastro e a API do Grupo 3 ainda considera ativo todo idoso encontrado pela sua porta interna.
 
 ## Produção
 

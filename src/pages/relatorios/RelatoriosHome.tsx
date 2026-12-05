@@ -19,14 +19,11 @@ import {
   useToast,
   type Column,
 } from '@/components/ui'
-import { addDays, dateKey, STATUS_LABEL as APPOINTMENT_STATUS_LABEL } from '@/data/agenda'
-import { atendimentosOf, ORIGIN_LABEL } from '@/data/atendimentos'
+import { addDays, dateKey } from '@/data/agenda'
 import { VISIT_STATUS_LABEL } from '@/data/visits'
-import { buildSeedMembers, KIND_LABEL, type MemberKind } from '@/data/equipe'
 import { EVENT_CATEGORY_LABEL, EVENT_STATUS_LABEL, type EventCategory, type EventStatus } from '@/data/events'
 import { PATIENTS, STATUS_LABEL as PATIENT_STATUS_LABEL, WING_LIST } from '@/data/patients'
 import { MANUAL_REPORT_CATEGORY_LABEL } from '@/data/reports'
-import { buildSeedTasks, TASK_ASSIGNEES, TASK_STATUS } from '@/data/tarefas'
 import { ACTION_STATUS_LABEL, PAE_STATUS_LABEL, effStatus, patientById } from '@/pages/pae/pae-utils'
 import { staffName } from '@/data/staff'
 import { useLoadState } from '@/hooks/useLoadState'
@@ -36,30 +33,25 @@ import { useSession } from '@/state/session'
 import { useSupplyLoad } from '@/state/store'
 import { useCollection } from '@/state/store'
 
-type ReportType = 'idosos' | 'atendimentos' | 'medicamentos' | 'estoque' | 'visitas' | 'eventos' | 'equipe' | 'pae'
+type ReportType = 'idosos' | 'medicamentos' | 'estoque' | 'visitas' | 'eventos' | 'pae'
 type ReportRow = Record<string, string | number>
 
 const REPORT_LABEL: Record<ReportType, string> = {
   idosos: 'Idosos ativos e inativos',
-  atendimentos: 'Atendimentos por período e situação',
   medicamentos: 'Medicamentos, consumo e pendências',
   estoque: 'Estoque e movimentações',
   visitas: 'Visitas e visitantes',
   eventos: 'Eventos institucionais e participantes',
-  equipe: 'Funcionários, voluntários e tarefas',
   pae: 'PAEs e ações pendentes',
 }
 
-const MEMBERS = buildSeedMembers()
-const TASKS = buildSeedTasks()
-const APPOINTMENTS = PATIENTS.flatMap((patient) => atendimentosOf(patient.id))
 
 const csvCell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`
 
 export default function RelatoriosHome() {
   const { can } = useSession()
   const toast = useToast()
-  const [type, setType] = useState<ReportType>('atendimentos')
+  const [type, setType] = useState<ReportType>('estoque')
   const [from, setFrom] = useState(dateKey(addDays(new Date(), -30)))
   const [to, setTo] = useState(dateKey(new Date()))
   const [statusFilter, setStatusFilter] = useState('')
@@ -107,25 +99,6 @@ export default function RelatoriosHome() {
           'Situação cadastral': 'Não informada',
           'Situação assistencial': PATIENT_STATUS_LABEL[patient.status],
           Ala: patient.wing,
-        }))
-    }
-
-    if (type === 'atendimentos') {
-      source = 'Histórico demonstrativo de atendimentos gerado por src/data/atendimentos.ts.'
-      definition = 'Cada linha representa um atendimento. O período considera a data prevista ou realizada do registro.'
-      columns = ['Data', 'Idoso', 'Atendimento', 'Profissional', 'Origem', 'Situação']
-      statuses = Object.entries(APPOINTMENT_STATUS_LABEL).map(([value, label]) => ({ value, label }))
-      extras = Object.entries(ORIGIN_LABEL).map(([value, label]) => ({ value, label }))
-      extraLabel = 'Origem'
-      rows = APPOINTMENTS
-        .filter((item) => inRange(item.date) && (!statusFilter || item.status === statusFilter) && (!extraFilter || item.origin === extraFilter))
-        .map((item) => ({
-          Data: formatDate(`${item.date}T12:00:00`),
-          Idoso: PATIENTS.find((patient) => patient.id === item.patientId)?.name ?? 'Idoso não identificado',
-          Atendimento: item.typeId.replace('t-', ''),
-          Profissional: item.proName,
-          Origem: ORIGIN_LABEL[item.origin],
-          Situação: APPOINTMENT_STATUS_LABEL[item.status],
         }))
     }
 
@@ -234,34 +207,6 @@ export default function RelatoriosHome() {
           Situação: EVENT_STATUS_LABEL[event.status],
           Participantes: event.participants.length,
         }))
-    }
-
-    if (type === 'equipe') {
-      source = 'Cadastros demonstrativos de equipe e distribuição inicial de tarefas.'
-      definition = 'Cada linha representa um funcionário ou voluntário. A quantidade de tarefas considera prazos dentro do período.'
-      columns = ['Pessoa', 'Vínculo', 'Função', 'Área', 'Cadastro', 'Tarefas no período']
-      statuses = [
-        { value: 'ativo', label: 'Ativo' },
-        { value: 'inativo', label: 'Inativo' },
-      ]
-      extras = Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))
-      extraLabel = 'Vínculo'
-      available = MEMBERS.length > 0
-      rows = MEMBERS
-        .filter((member) => (!statusFilter || (statusFilter === 'ativo' ? member.active : !member.active)) && (!extraFilter || member.kind === extraFilter))
-        .map((member) => {
-          const firstName = member.name.split(' ')[0]
-          const assignees = TASK_ASSIGNEES.filter((assignee) => assignee.name.startsWith(firstName)).map((assignee) => assignee.id)
-          const taskCount = TASKS.filter((task) => assignees.includes(task.assigneeId) && inRange(task.due)).length
-          return {
-            Pessoa: member.name,
-            Vínculo: KIND_LABEL[member.kind],
-            Função: member.role,
-            Área: member.area,
-            Cadastro: member.active ? 'Ativo' : 'Inativo',
-            'Tarefas no período': taskCount,
-          }
-        })
     }
 
     if (type === 'pae') {
@@ -379,6 +324,12 @@ export default function RelatoriosHome() {
         description="Gere relatórios gerenciais com dados disponíveis no SISLAR ou crie documentos textuais."
         actions={can('relatorio.manage') ? <Button to="/modulos/relatorios/criar" leftIcon={<FilePlus2 className="size-5" />}>Criar relatório</Button> : undefined}
       />
+
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" to="/medicina/relatorio">Consultas e tratamentos</Button>
+        {can('fisioterapia.visualizar') && <Button variant="secondary" to="/fisioterapia/relatorio">Relat?rio de evolu??o</Button>}
+        {can('modulo.dashboard') && <Button variant="secondary" to="/modulos/dashboard">Indicadores de atendimentos, equipe e tarefas</Button>}
+      </div>
 
       <Card>
         <SectionTitle title="Catálogo de relatórios" description="Selecione uma fonte e refine os resultados." icon={<FileBarChart />} />

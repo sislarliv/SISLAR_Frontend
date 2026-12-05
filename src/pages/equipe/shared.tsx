@@ -1,21 +1,33 @@
-import { createContext, useContext, type Dispatch, type SetStateAction } from 'react'
-import { Badge } from '@/components/ui'
-import { KIND_LABEL, type Member, type MemberKind, type Presence } from '@/data/equipe'
-import type { SislarTask } from '@/data/tarefas'
+import type { ApiRecord, NamedApiRecord } from '@/lib/types'
+import { field, dateField, numberField, selectField, options } from '@/components/ui/api-form'
 
-export interface EquipeCtx {
-  members: Member[]
-  setMembers: Dispatch<SetStateAction<Member[]>>
-  presence: Presence[]
-  setPresence: Dispatch<SetStateAction<Presence[]>>
-  tasks: SislarTask[]
-  setTasks: Dispatch<SetStateAction<SislarTask[]>>
-}
-export const EquipeContext = createContext<EquipeCtx | null>(null)
-export const useEquipe = () => {
-  const c = useContext(EquipeContext)
-  if (!c) throw new Error('EquipeContext ausente')
-  return c
-}
-/** Funcionário em azul-petróleo, voluntário em laranja e colaborador externo em turquesa. */
-export const KindBadge = ({ kind }: { kind: MemberKind }) => <Badge tone={kind === 'funcionario' ? 'petrol' : kind === 'voluntario' ? 'orange' : 'teal'}>{KIND_LABEL[kind]}</Badge>
+export const workerField = (name = 'profissionalId', title = 'Profissional', required = true) => field(name, title, { source: '/colaboradores', query: { status: 'ativo' }, required })
+
+export const specialtyField = (required = true) => field('especialidadeId', 'Especialidade', { source: '/especialidades', query: { ativo: true }, required })
+
+export const workerKinds = options('funcionario', 'voluntario', 'externo')
+
+export const workerStatus = options('ativo', 'inativo')
+
+export const name = field('nome', 'Nome', { required: true })
+
+export const workerFields = [
+  name, selectField('vinculo', 'Vínculo', workerKinds, true), field('cargo', 'Cargo'), field('setor', 'Setor'),
+  specialtyField(false), field('registroProfissional', 'Registro profissional'), field('email', 'E-mail', { type: 'email' }),
+  field('telefone', 'Telefone'), field('usuarioId', 'ID público da conta vinculada'),
+]
+
+export const collaborator = workerField('colaboradorId', 'Colaborador')
+
+export const day = dateField('data', 'Data', true)
+
+export const hour = (key: string, title: string, required = true) => field(key, title, { type: 'time', required })
+
+export const dateRange = [dateField('inicio', 'Data inicial'), dateField('fim', 'Data final')]
+
+export const weekFields = [
+  numberField('diaSemana', 'Dia da semana (1 segunda a 7 domingo)', 1, 7, true),
+  hour('horaInicio', 'Início'), field('horaFim', 'Fim (HH:MM, aceita 24:00)', { required: true }),
+]
+
+export const nestedId = (row: ApiRecord, key: string) => (row[key] as NamedApiRecord | null)?.id

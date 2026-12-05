@@ -3,6 +3,7 @@ import { DemoProvider } from '@/state/demo'
 import { A11yProvider } from '@/state/a11y'
 import { SessionProvider } from '@/state/session'
 import { StoreProvider } from '@/state/store'
+import { NotificationProvider } from '@/state/notifications'
 import { ToastProvider } from '@/components/ui/feedback'
 import { router } from './routes'
 
@@ -13,7 +14,7 @@ export default function App() {
         <SessionProvider>
           <StoreProvider>
             <ToastProvider>
-              <RouterProvider router={router} />
+              <NotificationProvider><RouterProvider router={router} /></NotificationProvider>
             </ToastProvider>
           </StoreProvider>
         </SessionProvider>
