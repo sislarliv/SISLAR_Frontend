@@ -31,13 +31,20 @@ export default function Painel() {
   return (
     <div className="space-y-5">
       {(open.length > 0 || ack.length > 0) && (
-        <Alert tone={open.length ? 'danger' : 'warn'} title={open.length ? `${open.length} ${open.length === 1 ? 'alerta aberto' : 'alertas abertos'}` : `${ack.length} ${ack.length === 1 ? 'alerta reconhecido aguardando resolução' : 'alertas reconhecidos aguardando resolução'}`} action={<Button to="/temperatura/alertas" size="sm" variant="secondary" rightIcon={<ChevronRight className="size-4" />}>Ver alertas</Button>}>
+        <Alert
+          tone={open.length ? 'danger' : 'warn'}
+          title={[
+            open.length > 0 ? `${open.length} ${open.length === 1 ? 'alerta aberto' : 'alertas abertos'}` : '',
+            ack.length > 0 ? `${ack.length} ${ack.length === 1 ? 'reconhecido aguardando resolução' : 'reconhecidos aguardando resolução'}` : '',
+          ].filter(Boolean).join(' · ')}
+          action={<Button to="/temperatura/alertas" size="sm" variant="secondary" rightIcon={<ChevronRight className="size-4" />}>Ver alertas</Button>}
+        >
           <ul className="space-y-1">
             {[...open, ...ack].map((a) => {
               const eq = equipment.find((e) => e.id === a.equipmentId)
               return (
                 <li key={a.id} className="min-w-0">
-                  <strong>{eq?.name ?? 'Equipamento'}</strong>: {fmtC(a.valueC)} (faixa {fmtC(a.minC)} a {fmtC(a.maxC)}) em {formatDateTime(a.at)}.
+                  <strong>{eq?.name ?? 'Equipamento'}</strong>: {fmtC(a.valueC)} (faixa {fmtC(a.minC)} a {fmtC(a.maxC)}) em {formatDateTime(a.at)} · {a.status === 'aberto' ? 'aberto' : 'reconhecido'}.
                 </li>
               )
             })}

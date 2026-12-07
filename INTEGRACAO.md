@@ -35,6 +35,7 @@ Para logar, use um usuário que existe no banco da API. A primeira conexão do d
 | Entrada de lote de medicamento | `POST /api/farmacia/medicamentos/:id/lotes` | ✅ |
 | Consultar estoque de medicamentos (lotes, validade, mínimo) | `GET /api/farmacia/medicamentos` | ✅ |
 | Prescrever / suspender / encerrar | `POST /api/farmacia/prescricoes`, `PATCH /api/farmacia/prescricoes/:id` | ✅ |
+| Editar dose, horários ou período da prescrição | — | ❌ sem rota na API |
 | Registrar administração de dose | `POST /api/farmacia/administracoes` | ✅ |
 | Dispensar para morador (FEFO) | `POST /api/farmacia/dispensacoes` (uma chamada por lote) | ✅ |
 | Cadastrar item do almoxarifado | `POST /api/estoque/itens` | ✅ |
@@ -57,12 +58,13 @@ Para logar, use um usuário que existe no banco da API. A primeira conexão do d
 ## Lacunas da API (sugestões para o grupo da API)
 
 1. `PATCH` para produto, equipamento e sensor (editar e ativar/inativar).
-2. Recurso de solicitações de compra (`/api/estoque/solicitacoes`).
-3. `GET /api/estoque/inventarios` (hoje o histórico de inventários só existe na sessão).
-4. Devolver o responsável nas listas de movimentações, dispensações, administrações e prescrições (hoje as telas mostram "Profissional não identificado").
-5. Leituras de temperatura com filtro por período (`?from=&to=`).
-6. Campo de conferente (dupla checagem de controlados). Hoje o front grava "Conferido por …" na observação.
-7. `GET /api/funcionarios` exige `modulo.funcionarios`, que os perfis Farmácia, Enfermagem e Estoque não têm. Sem isso, a lista de conferentes de controlados fica vazia para eles. Sugestão: uma rota de leitura do diretório da equipe liberada para usuários autenticados.
+2. `PATCH /api/farmacia/prescricoes/:id` para atualizar os detalhes de uma prescrição, além do status.
+3. Recurso de solicitações de compra (`/api/estoque/solicitacoes`).
+4. `GET /api/estoque/inventarios` (hoje o histórico de inventários só existe na sessão).
+5. Devolver o responsável nas listas de movimentações, dispensações, administrações e prescrições (hoje as telas mostram "Profissional não identificado").
+6. Leituras de temperatura com filtro por período (`?from=&to=`).
+7. Campo de conferente (dupla checagem de controlados). Hoje o front grava "Conferido por …" na observação.
+8. `GET /api/funcionarios` exige `modulo.funcionarios`, que os perfis Farmácia, Enfermagem e Estoque não têm. Sem isso, a lista de conferentes de controlados fica vazia para eles. Sugestão: uma rota de leitura do diretório da equipe liberada para usuários autenticados.
 
 ## Ainda com dados simulados (próximas etapas, com rota na API)
 

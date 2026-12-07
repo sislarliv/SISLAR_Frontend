@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Ban, ClipboardList, Pencil, PauseCircle, Play, Plus, Search, Trash2 } from 'lucide-react'
+import { Ban, ClipboardList, PauseCircle, Play, Plus, Search, Trash2 } from 'lucide-react'
 import { Alert, Button, DataTable, EmptyState, ErrorState, SectionTitle, Pagination, ReadOnlyNotice, SearchSelect, SelectInput, Sheet, SkeletonList, Textarea, TextInput, ConfirmDialog, useToast, type Column } from '@/components/ui'
 import { useCollection } from '@/state/store'
 import { useCan, useSession } from '@/state/session'
-import { useSupply } from '@/state/supply'
+import { API_GAP, useSupply } from '@/state/supply'
 import { useSupplyLoad } from '@/state/store'
 import { staffName } from '@/data/staff'
 import { DENIED_REASON } from '@/lib/permissions'
@@ -13,7 +13,6 @@ import { ControlledBadge, PATIENT_FILTER_OPTIONS, PATIENT_OPTIONS, ROUTES, RxSta
 
 const PAGE = 10
 interface Form {
-  id?: string
   patientId: string
   itemId: string
   dose: string
@@ -30,7 +29,7 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export default function Prescricoes() {
   const { status, retry } = useSupplyLoad('farmacia')
-  const [prescriptions, setPrescriptions] = useCollection('prescriptions')
+  const [prescriptions] = useCollection('prescriptions')
   const [items] = useCollection('stockItems')
   const can = useCan()
   const { user } = useSession()
@@ -75,10 +74,6 @@ export default function Prescricoes() {
     setErrors({})
     setForm({ patientId: '', itemId: '', dose: '', unitsPerDose: '1', route: 'Oral', times: ['08:00'], startDate: todayInput(), endDate: '', prescriberId: staffOptions.some((s) => s.value === user?.id) ? user!.id : '', notes: '' })
   }
-  const openEdit = (p: Prescription) => {
-    setErrors({})
-    setForm({ id: p.id, patientId: p.patientId, itemId: p.itemId, dose: p.dose, unitsPerDose: String(p.unitsPerDose), route: p.route, times: [...p.times], startDate: p.startDate, endDate: p.endDate ?? '', prescriberId: p.prescriberId, notes: p.notes ?? '' })
-  }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => (f ? { ...f, [k]: v } : f))
 
   const save = async () => {
@@ -98,12 +93,6 @@ export default function Prescricoes() {
     if (Object.keys(e).length) return
     const sorted = [...times].sort()
     setSaving(true)
-    if (form.id) {
-      setPrescriptions((list) => list.map((p) => (p.id === form.id ? { ...p, dose: form.dose.trim(), unitsPerDose: units, route: form.route, times: sorted, startDate: form.startDate, endDate: form.endDate || undefined, prescriberId: form.prescriberId, notes: form.notes.trim() || undefined } : p)))
-      setSaving(false)
-      toast.success('Prescrição atualizada', 'As alterações valem para as próximas doses.')
-      return setForm(null)
-    }
     const r = await supply.savePrescription({ patientId: form.patientId, itemId: form.itemId, dose: form.dose, unitsPerDose: units, route: form.route, times: sorted, startDate: form.startDate, endDate: form.endDate || undefined, prescriberId: form.prescriberId, notes: form.notes.trim() || undefined })
     setSaving(false)
     if (!r.ok) return toast.error('Não foi possível salvar', r.error)
@@ -129,7 +118,7 @@ export default function Prescricoes() {
     <div className="grid w-full max-w-48 gap-2 [&>*]:w-full">
       {p.status === 'ativa' && (
         <>
-          <Button size="sm" variant="secondary" leftIcon={<Pencil className="size-4" />} onClick={() => openEdit(p)} lockedReason={canWrite ? undefined : DENIED_REASON}>Editar</Button>
+          <Button size="sm" variant="secondary" lockedReason={canWrite ? API_GAP : DENIED_REASON}>Editar</Button>
           <Button size="sm" variant="secondary" leftIcon={<PauseCircle className="size-4" />} onClick={() => (setChange({ rx: p, to: 'suspensa' }), setWhy(''), setWhyError(''))} lockedReason={canWrite ? undefined : DENIED_REASON}>Suspender</Button>
           <Button size="sm" variant="secondary" leftIcon={<Ban className="size-4" />} onClick={() => (setChange({ rx: p, to: 'encerrada' }), setWhy(''), setWhyError(''))} lockedReason={canWrite ? undefined : DENIED_REASON}>Encerrar</Button>
         </>
@@ -213,30 +202,23 @@ export default function Prescricoes() {
       <Sheet
         open={!!form}
         onClose={() => !saving && setForm(null)}
-        title={form?.id ? 'Editar prescrição' : 'Nova prescrição'}
+        title="Nova prescrição"
         description="Preencha conforme a prescrição original."
         size="lg"
         footer={
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" onClick={() => setForm(null)} disabled={saving}>Cancelar</Button>
-            <Button onClick={save} loading={saving}>{form?.id ? 'Salvar alterações' : 'Cadastrar prescrição'}</Button>
+            <Button onClick={save} loading={saving}>Cadastrar prescrição</Button>
           </div>
         }
       >
         {form && (
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              {form.id ? (
-                <div className="rounded-[var(--r-md)] bg-surface-2 p-3">
-                  <p className="font-semibold text-ink">{patientName(form.patientId)}</p>
-                  <p className="text-sm text-ink-2">{med({ itemId: form.itemId } as Prescription)}. Para trocar morador ou medicamento, encerre esta prescrição e cadastre outra.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <SearchSelect label="Morador" required options={PATIENT_OPTIONS} value={form.patientId} onChange={(v) => set('patientId', v)} error={errors.patientId} placeholder="Buscar morador" />
-                  <SearchSelect label="Medicamento" required options={medOptions} value={form.itemId} onChange={(v) => set('itemId', v)} error={errors.itemId} placeholder="Buscar medicamento" />
-                </div>
-              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <SearchSelect label="Morador" required options={PATIENT_OPTIONS} value={form.patientId} onChange={(v) => set('patientId', v)} error={errors.patientId} placeholder="Buscar morador" />
+                <SearchSelect label="Medicamento" required options={medOptions} value={form.itemId} onChange={(v) => set('itemId', v)} error={errors.itemId} placeholder="Buscar medicamento" />
+              </div>
             </div>
             <TextInput label="Dose" required value={form.dose} onChange={(e) => set('dose', e.target.value)} error={errors.dose} placeholder="Ex.: 1 comprimido" />
             <TextInput label="Unidades de estoque por dose" required type="number" inputMode="decimal" min={0} step="any" value={form.unitsPerDose} onChange={(e) => set('unitsPerDose', e.target.value)} error={errors.unitsPerDose} hint="Quanto sai do estoque a cada administração." />
