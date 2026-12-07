@@ -68,6 +68,8 @@ const iso = (minAgo: number) => new Date(Date.now() - minAgo * 60000).toISOStrin
 const find = (n: number) => PATIENTS[n % PATIENTS.length]
 
 function seed(): Emergency[] {
+  if (PATIENTS.length === 0) return []
+
   const p1 = find(14)
   const p2 = find(2)
   const p3 = find(9)
