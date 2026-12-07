@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Card, EmptyState, ErrorState, SectionTitle, Skele
 import { useCollection } from '@/state/store'
 import { useCan } from '@/state/session'
 import { useSupplyLoad } from '@/state/store'
+import { getPatient } from '@/data/patients'
 import { DENIED_REASON } from '@/lib/permissions'
 import { dosesForToday, daysToExpiry, lotExpiry, stockLevel, sumQty, usableQty } from '@/lib/supply'
 import { formatDate, formatTime, plural } from '@/lib/format'
@@ -27,6 +28,7 @@ export default function Visao() {
   const controlled = meds.filter((i) => i.controlled)
   const cold = meds.filter((i) => i.coldChain)
   const activeRx = prescriptions.filter((p) => p.status === 'ativa')
+  const unmatchedPatients = activeRx.filter((p) => !getPatient(p.patientId)).length
 
   if (status === 'loading') return <SkeletonList count={4} />
   if (status === 'error') return <ErrorState onRetry={retry} />
@@ -35,6 +37,11 @@ export default function Visao() {
 
   return (
     <div className="min-w-0 space-y-6">
+      {unmatchedPatients > 0 && (
+        <Alert tone="warn" title={`${unmatchedPatients} prescrições ativas sem morador correspondente`}>
+          O diretório de moradores não contém os IDs vinculados a estas prescrições. Verifique o cadastro de moradores e os vínculos retornados pela API antes de registrar novas doses.
+        </Alert>
+      )}
       {(late.length > 0 || expired.length > 0) && (
         <div className="space-y-2">
           {late.length > 0 && (
