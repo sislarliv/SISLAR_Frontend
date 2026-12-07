@@ -35,16 +35,15 @@ async function start() {
   root.render(<Splash />)
   try {
     await bootstrap()
+    const { default: App } = await import('./app/App')
+    root.render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    )
   } catch (e) {
     root.render(<Splash error={errorMessage(e)} />)
-    return
   }
-  const { default: App } = await import('./app/App')
-  root.render(
-    <React.StrictMode>
-      <App />
-    </React.StrictMode>,
-  )
 }
 
 void start()

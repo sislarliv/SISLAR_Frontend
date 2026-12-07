@@ -68,6 +68,9 @@ export function peopleInSlot(visits: Visit[], q: { patientId: string; date: stri
 const at = (date: string, time: string) => new Date(`${date}T${time}:00`).toISOString()
 
 function seed(): Visit[] {
+  const patientsWithContacts = PATIENTS.filter((patient) => patient.contacts.length > 0)
+  if (patientsWithContacts.length === 0) return []
+
   const today = new Date()
   const rows: { p: number; day: number; start: string; end: string; status: VisitStatus; companions?: number; notes?: string; reason?: string }[] = [
     { p: 52, day: 0, start: '09:30', end: '10:30', status: 'presente', companions: 1 },
@@ -92,7 +95,7 @@ function seed(): Visit[] {
     { p: 45, day: -9, start: '09:00', end: '10:00', status: 'realizada' },
   ]
   return rows.map((r, i) => {
-    const patient = PATIENTS[r.p % PATIENTS.length]
+    const patient = patientsWithContacts[r.p % patientsWithContacts.length]
     const c = patient.contacts[i % patient.contacts.length] ?? patient.contacts[0]
     const date = dateKey(addDays(today, r.day))
     const id = `vis-${i + 1}`
