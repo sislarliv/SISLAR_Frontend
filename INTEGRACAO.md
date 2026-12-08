@@ -88,5 +88,6 @@ Ative os jobs da API com `JOBS_ENABLED=true` para verificar a entrega na caixa d
 
 ## Produção
 
+- **Navegação direta no Render:** o frontend usa React Router com URLs sem `#`. O serviço estático precisa reescrever caminhos como `/agenda` para `/index.html`; essa regra está definida em `render.yaml`. Se o serviço atual foi criado diretamente pelo Dashboard (e não é gerenciado por Blueprint), adicione em **Redirects/Rewrites** a regra `/*` → `/index.html` com ação **Rewrite** e faça um novo deploy. Sem isso, abrir ou atualizar uma rota interna pode retornar 404 antes de o app carregar.
 - **Banco fora do ar:** em 30/11/2026, `GET /api/health` respondia 500 (o `SELECT 1` no banco falha). Quem tem acesso ao Render precisa conferir a `DATABASE_URL`. O Postgres gratuito do Render expira depois de 30 dias. Sem o banco, nem o login funciona.
 - **CORS:** a API aceita qualquer origem por padrão (`CORS_ORIGIN=*`). Se restringirem, incluam o domínio onde o front for publicado.
