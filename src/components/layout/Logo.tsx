@@ -6,7 +6,7 @@ type BrandSize = 'sm' | 'md' | 'lg'
 export function LogoMark({ className }: { className?: string }) {
   const gid = useId()
   return (
-    <svg viewBox="0 0 40 40" className={cx('size-10', className)} aria-hidden>
+    <svg viewBox="0 0 40 40" className={cx('size-8', className)} aria-hidden>
       <defs><linearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4a9bff" /><stop offset="1" stopColor="#1553b0" /></linearGradient></defs>
       <rect width="40" height="40" rx="12" fill={`url(#${gid})`} />
       <path d="M8 19.5 20 9l12 10.5" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />

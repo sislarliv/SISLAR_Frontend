@@ -116,7 +116,7 @@ export default function AppShell() {
       <aside className={cx('on-dark fixed inset-y-0 left-0 z-30 hidden flex-col bg-[image:var(--grad-side)] bg-petrol-900 text-white shadow-3 transition-[width] lg:flex', collapsed ? 'w-[88px]' : 'w-[272px]')} aria-label="Menu lateral">
         <div className={cx('flex min-h-[var(--header-h)] items-center border-b border-white/10 px-4', collapsed && 'justify-center px-0')}>
           <Link to="/" aria-label="SISLAR, ir para o início">
-            <Brand compact={collapsed} onDark />
+            <Brand compact={collapsed} onDark size="sm" />
           </Link>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
