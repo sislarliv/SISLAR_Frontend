@@ -1,29 +1,26 @@
-import { createContext, useContext, type Dispatch, type SetStateAction } from 'react'
-import { Badge } from '@/components/ui'
-import { CONSULTA_LABEL, type Consulta, type ConsultaStatus } from '@/data/consultas'
-import { type CycleRule, type OdontoRec } from '@/data/odonto'
-import { BOND_LABEL, type Bond, type MedPro, type Need, type Shift } from '@/data/medicina'
+import { dateField, numberField, selectField, textField, options } from '@/components/ui/api-form'
+import { workerField } from '@/pages/equipe/shared'
+import { personField } from '@/pages/idosos/fields'
 
-export interface MedCtx {
-  pros: MedPro[]
-  setPros: Dispatch<SetStateAction<MedPro[]>>
-  shifts: Shift[]
-  setShifts: Dispatch<SetStateAction<Shift[]>>
-  needs: Need[]
-  setNeeds: Dispatch<SetStateAction<Need[]>>
-  consultas: Consulta[]
-  setConsultas: Dispatch<SetStateAction<Consulta[]>>
-  odonto: OdontoRec[]
-  setOdonto: Dispatch<SetStateAction<OdontoRec[]>>
-  cycle: CycleRule
-  setCycle: Dispatch<SetStateAction<CycleRule>>
-}
-export const MedContext = createContext<MedCtx | null>(null)
-export const useMed = () => {
-  const c = useContext(MedContext)
-  if (!c) throw new Error('MedContext ausente')
-  return c
-}
-export const BondBadge = ({ bond }: { bond: Bond }) => <Badge tone={bond === 'voluntario' ? 'orange' : bond === 'contratado' ? 'petrol' : 'neutral'}>{BOND_LABEL[bond]}</Badge>
-export const ActiveBadge = ({ active }: { active: boolean }) => <Badge tone={active ? 'ok' : 'neutral'}>{active ? 'Ativo' : 'Inativo'}</Badge>
-export const ConsultaBadge = ({ status }: { status: ConsultaStatus }) => <Badge tone={status === 'realizada' ? 'ok' : status === 'agendada' ? 'petrol' : 'neutral'}>{CONSULTA_LABEL[status]}</Badge>
+export const clinical = 'atendimento-clinico.visualizar'
+
+export const create = 'atendimento-clinico.criar'
+
+export const edit = 'atendimento-clinico.editar'
+
+export const admin = 'atendimento-clinico.administrar'
+
+export const resident = { ...personField, required: false }
+
+export const range = [dateField('inicio', 'Data inicial'), dateField('fim', 'Data final')]
+
+export const area = [['medica', 'Médica'], ['odontologica', 'Odontológica']] as const
+
+export const dentalPath = '/odontologia/acompanhamentos'
+
+export const dentalStatuses = options('em_tratamento', 'em_acompanhamento', 'concluido', 'suspenso')
+
+export const dentalFields = [
+  workerField('responsavelId', 'Responsável', false), textField('plano', 'Plano de acompanhamento', true), numberField('periodicidadeDias', 'Periodicidade (dias)', 7, 730, true),
+  dateField('proximaAvaliacao', 'Próxima avaliação'), selectField('situacao', 'Situação', dentalStatuses, true), textField('observacoes', 'Observações'),
+]

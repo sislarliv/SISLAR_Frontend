@@ -35,7 +35,7 @@ export function setToken(token: string | null) {
   }
 }
 
-type Query = Record<string, string | number | boolean | undefined | null>
+export type Query = Record<string, string | number | boolean | undefined | null>
 interface Options {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
@@ -91,7 +91,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
   if (!res.ok) {
     const err = (data as { error?: { message?: string; details?: unknown } } | null)?.error
     const message = err?.message || messageFor(res.status)
-    if (res.status === 401 && !opts.skipAuthRedirect) {
+    if (res.status === 401 && !opts.skipAuthRedirect && getToken() === token) {
       setToken(null)
       window.dispatchEvent(new Event('sislar:unauthorized'))
     }

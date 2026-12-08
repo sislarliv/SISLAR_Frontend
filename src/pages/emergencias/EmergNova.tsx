@@ -8,11 +8,12 @@ import { useUnsavedGuard } from '@/hooks/useUnsavedGuard'
 import { useDemo } from '@/state/demo'
 import { useCan, useUser } from '@/state/session'
 import { useCollection } from '@/state/store'
+import { useNotifications } from '@/state/notifications'
 import { uid } from '@/lib/format'
 
 export default function EmergNova() {
   const [, setEmergencies] = useCollection('emergencies')
-  const [, setNotifications] = useCollection('notifications')
+  const { addLocal: notify } = useNotifications()
   const can = useCan()
   const user = useUser()
   const toast = useToast()
@@ -56,7 +57,7 @@ export default function EmergNova() {
       samuCalledAt: f.samu ? now : undefined, familyNotifiedAt: f.family ? now : undefined, events,
     }
     setEmergencies((l) => [created, ...l])
-    setNotifications((l) => [{ id: uid('n'), kind: 'ocorrencia', title: `Emergência: ${EMERGENCY_TYPE_LABEL[type]}`, text: `${patient?.name} · ${created.location}. Gravidade ${EMERGENCY_SEVERITY_LABEL[sev].toLowerCase()}.`, at: now, read: false, to: `/modulos/emergencias/${id}` }, ...l])
+    notify({ id: uid('n'), title: `Emergência: ${EMERGENCY_TYPE_LABEL[type]}`, body: `${patient?.name} · ${created.location}. Gravidade ${EMERGENCY_SEVERITY_LABEL[sev].toLowerCase()}.`, at: now, read: false, link: `/modulos/emergencias/${id}` })
     setDirty(false)
     toast.success('Emergência acionada.', 'A equipe foi notificada.')
     setTimeout(() => nav(`/modulos/emergencias/${id}`), 0)

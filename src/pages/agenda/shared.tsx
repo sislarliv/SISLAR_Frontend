@@ -1,48 +1,26 @@
-import { createContext, useContext } from 'react'
-import { AlertTriangle, CalendarCheck, CalendarClock, CalendarX2, CircleCheck, CircleX } from 'lucide-react'
-import { Badge, TONE, type Tone } from '@/components/ui'
-import type { Appt, ApptStatus, ApptType, ColorId } from '@/data/agenda'
-import { STATUS_LABEL } from '@/data/agenda'
+import { Link } from 'react-router'
+import type { ApiRecord, NamedApiRecord } from '@/lib/types'
+import { displayInstant } from '@/lib/institution-time'
+import { field, numberField, options } from '@/components/ui/api-form'
+import { Value } from '@/components/ui/api-data'
 
-export interface AgendaCtx {
-  appts: Appt[]
-  setAppts: React.Dispatch<React.SetStateAction<Appt[]>>
-  types: ApptType[]
-  setTypes: React.Dispatch<React.SetStateAction<ApptType[]>>
-}
-export const AgendaContext = createContext<AgendaCtx | null>(null)
-export const useAgenda = () => {
-  const c = useContext(AgendaContext)
-  if (!c) throw new Error('AgendaContext ausente')
-  return c
+export type Appointment = ApiRecord & {
+  id: string; inicio: string; fim: string; duracaoMin: number; status: string
+  tipo: NamedApiRecord & { categoria: string }; profissional: NamedApiRecord; idoso: NamedApiRecord | null
+  planoFisioterapiaId: string | null
 }
 
-export const COLORS: Record<ColorId, { label: string; card: string; bar: string; dot: string; ink: string }> = {
-  azul: { label: 'Azul', card: 'bg-primary-soft', bar: 'bg-primary', dot: 'bg-primary', ink: 'text-primary' },
-  turquesa: { label: 'Turquesa', card: 'bg-teal-soft', bar: 'bg-teal', dot: 'bg-teal', ink: 'text-teal-ink' },
-  verde: { label: 'Verde', card: 'bg-ok-soft', bar: 'bg-ok', dot: 'bg-ok', ink: 'text-ok-ink' },
-  amarelo: { label: 'Amarelo', card: 'bg-warn-soft', bar: 'bg-warn', dot: 'bg-warn', ink: 'text-warn-ink' },
-  laranja: { label: 'Laranja', card: 'bg-orange-soft', bar: 'bg-orange', dot: 'bg-orange', ink: 'text-orange-ink' },
-  violeta: { label: 'Violeta', card: 'bg-violet-soft', bar: 'bg-violet', dot: 'bg-violet', ink: 'text-violet-ink' },
-  cinza: { label: 'Cinza', card: 'bg-surface-2', bar: 'bg-ink-3', dot: 'bg-ink-3', ink: 'text-ink-2' },
+export const categories = options('consulta_medica', 'consulta_odontologica', 'fisioterapia', 'cuidado_pessoal', 'farmacia', 'avaliacao', 'outro')
+
+export const duration = numberField('duracaoMin', 'Duração (minutos)', 5, 720)
+
+export const clinicalCategories = ['consulta_medica', 'consulta_odontologica']
+
+export function AppointmentRow({ entry, zone }: { entry: Appointment; zone: string }) {
+  return <div className="flex flex-wrap items-center justify-between gap-2">
+    <div><Link className="font-bold text-primary underline" to={`/agenda/${entry.id}?fuso=${encodeURIComponent(zone)}`}>{entry.tipo.nome} · {entry.idoso?.nome ?? 'Idoso'}</Link>
+      <p className="text-sm">{displayInstant(entry.inicio, zone)} · {entry.profissional.nome} · <Value value={entry.status} /></p></div>
+  </div>
 }
 
-export const STATUS_TONE: Record<ApptStatus, Tone> = { agendado: 'petrol', reagendado: 'teal', realizado: 'ok', nao_realizado: 'warn', cancelado: 'neutral' }
-const STATUS_ICON = { agendado: <CalendarCheck />, reagendado: <CalendarClock />, realizado: <CircleCheck />, nao_realizado: <CircleX />, cancelado: <CalendarX2 /> }
-export const StatusIcon = ({ status }: { status: ApptStatus }) => <span className={`flex [&>svg]:size-4 ${TONE[STATUS_TONE[status]].ink}`}>{STATUS_ICON[status]}</span>
-export const StatusBadge = ({ status }: { status: ApptStatus }) => (
-  <Badge tone={STATUS_TONE[status]} icon={STATUS_ICON[status]}>
-    {STATUS_LABEL[status]}
-  </Badge>
-)
-export const ConflictBadge = () => (
-  <Badge tone="danger" icon={<AlertTriangle />}>
-    Conflito de horário
-  </Badge>
-)
-
-export const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-
-export const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
-export const WEEKDAYS_SHORT = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']
-export const WEEKDAYS_LONG = ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo']
+export const typeField = field('tipoId', 'Tipo de atendimento', { source: '/tipos-atendimento', query: { ativo: true }, required: true })

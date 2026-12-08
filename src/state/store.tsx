@@ -1,9 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import type { AppNotification, CarePlan, DocumentItem, Evolution, Occurrence, Pae, PaeTemplate, Pop, VitalRecord } from '@/lib/types'
+import type { CarePlan, DocumentItem, Evolution, Occurrence, Pae, PaeTemplate, Pop, VitalRecord } from '@/lib/types'
 import { SEED_CAREPLANS, SEED_DOCUMENTS, SEED_EVOLUTIONS, SEED_OCCURRENCES, SEED_VITALS } from '@/data/seed'
 import { SEED_PAES, SEED_PAE_TEMPLATES } from '@/data/pae'
 import { SEED_POPS } from '@/data/pop'
-import { SEED_NOTIFICATIONS } from '@/data/notifications'
 import type { Administration, Dispensation, Equipment, ImportLog, Inventory, Prescription, PurchaseRequest, Sensor, StockItem, StockMovement, TempAlert, TempReading } from '@/lib/supply-types'
 import { loadEstoque, loadFarmacia, loadTemperatura, mergeItems } from '@/services/supply'
 import { errorMessage } from '@/lib/api'
@@ -31,7 +30,6 @@ export interface StoreData {
   paes: Pae[]
   paeTemplates: PaeTemplate[]
   pops: Pop[]
-  notifications: AppNotification[]
   stockItems: StockItem[]
   movements: StockMovement[]
   dispensations: Dispensation[]
@@ -74,7 +72,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     paes: SEED_PAES,
     paeTemplates: SEED_PAE_TEMPLATES,
     pops: SEED_POPS,
-    notifications: SEED_NOTIFICATIONS,
     stockItems: [],
     movements: [],
     dispensations: [],

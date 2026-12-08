@@ -1,27 +1,18 @@
-import { useMemo, useState } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Outlet } from 'react-router'
 import { Tabs } from '@/components/ui'
-import { buildSeedPlans } from '@/data/fisioterapia'
-import { FisioContext } from './shared'
+import { Notice } from '@/components/ui/api-data'
+import { useCan } from '@/state/session'
+import { read } from './shared'
 
-const TABS = [
+const urls = [
   { id: 'planos', label: 'Planos', to: '/fisioterapia', end: true },
   { id: 'rotina', label: 'Rotina semanal', to: '/fisioterapia/rotina' },
-  { id: 'numeros', label: 'Em números', to: '/fisioterapia/numeros' },
+  { id: 'numeros', label: 'Indicadores', to: '/fisioterapia/numeros' },
   { id: 'relatorio', label: 'Relatório de evolução', to: '/fisioterapia/relatorio' },
 ]
 
 export default function FisioLayout() {
-  const [plans, setPlans] = useState(() => buildSeedPlans())
-  const value = useMemo(() => ({ plans, setPlans }), [plans])
-  const { pathname } = useLocation()
-  const showTabs = TABS.some((t) => t.to === pathname.replace(/\/$/, ''))
-  return (
-    <FisioContext.Provider value={value}>
-      <div className="min-w-0">
-        {showTabs && <Tabs label="Seções da fisioterapia" items={TABS} className="mb-5" />}
-        <Outlet />
-      </div>
-    </FisioContext.Provider>
-  )
+  const can = useCan()
+  if (!can(read)) return <Notice error>Seu perfil não pode consultar fisioterapia.</Notice>
+  return <div className="space-y-5"><Tabs label="Seções da fisioterapia" items={urls} /><Outlet /></div>
 }

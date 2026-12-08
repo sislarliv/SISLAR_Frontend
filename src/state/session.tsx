@@ -3,7 +3,7 @@ import type { ProfileId, Staff } from '@/lib/types'
 import { STAFF } from '@/data/staff'
 import { hasPermission, type Permission } from '@/lib/permissions'
 import { ApiError, api, setToken } from '@/lib/api'
-import { bootUser, setBootUser, toStaff, type ApiUser } from '@/services/bootstrap'
+import { bootExpired, bootUser, setBootUser, toStaff, type ApiUser } from '@/services/bootstrap'
 
 /**
  * Sessão REAL: login em POST /api/auth/login (JWT), usuário em GET /api/auth/eu.
@@ -32,7 +32,7 @@ const FRONT_ONLY = new Set<string>([
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<ApiUser | null>(bootUser)
   const [staff, setStaff] = useState<Staff[]>(() => [...STAFF])
-  const [logoutReason, setReason] = useState<'manual' | 'expirada' | null>(null)
+  const [logoutReason, setReason] = useState<'manual' | 'expirada' | null>(bootExpired ? 'expirada' : null)
   const user = useMemo(() => (me ? toStaff(me) : null), [me])
 
   const logout = useCallback((reason: 'manual' | 'expirada' = 'manual') => {

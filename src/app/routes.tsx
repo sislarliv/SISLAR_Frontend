@@ -27,7 +27,6 @@ import Vitais from '@/pages/prontuarios/tabs/Vitais'
 import Ocorrencias from '@/pages/prontuarios/tabs/Ocorrencias'
 import Documentos from '@/pages/prontuarios/tabs/Documentos'
 import Planos from '@/pages/prontuarios/tabs/Planos'
-import Atendimentos from '@/pages/prontuarios/tabs/Atendimentos'
 import PatientPop from '@/pages/prontuarios/tabs/PatientPop'
 import PaeHome from '@/pages/pae/PaeHome'
 import PaeTemplateDetail from '@/pages/pae/PaeTemplateDetail'
@@ -56,44 +55,51 @@ import TemperaturaEquipamentos from '@/pages/temperatura/Equipamentos'
 import TemperaturaEquipamento from '@/pages/temperatura/EquipamentoDetalhe'
 import TemperaturaAlertas from '@/pages/temperatura/Alertas'
 import TemperaturaSensores from '@/pages/temperatura/Sensores'
-import MedLayout from '@/pages/medicina/MedLayout'
-import MedLista from '@/pages/medicina/MedLista'
-import MedForm from '@/pages/medicina/MedForm'
-import MedEscala from '@/pages/medicina/MedEscala'
-import OdontoPainel from '@/pages/medicina/OdontoPainel'
-import OdontoForm from '@/pages/medicina/OdontoForm'
-import OdontoAcompanhamento from '@/pages/medicina/OdontoAcompanhamento'
-import MedRelatorio from '@/pages/medicina/MedRelatorio'
-import EquipeLayout from '@/pages/equipe/EquipeLayout'
-import EquipeLista from '@/pages/equipe/EquipeLista'
-import FuncionarioForm from '@/pages/equipe/FuncionarioForm'
-import VoluntarioForm from '@/pages/equipe/VoluntarioForm'
-import EquipePresenca from '@/pages/equipe/EquipePresenca'
-import TarefasQuadro from '@/pages/equipe/TarefasQuadro'
-import TarefaNova from '@/pages/equipe/TarefaNova'
-import TarefaDetalhe from '@/pages/equipe/TarefaDetalhe'
-import MinhasTarefas from '@/pages/equipe/MinhasTarefas'
-import TarefasAtrasadas from '@/pages/equipe/TarefasAtrasadas'
-import ConsultasLista from '@/pages/medicina/ConsultasLista'
-import ConsultaRegistro from '@/pages/medicina/ConsultaRegistro'
-import AgendaData from '@/pages/agenda/AgendaData'
-import FisioLayout from '@/pages/fisioterapia/FisioLayout'
-import FisioLista from '@/pages/fisioterapia/FisioLista'
-import FisioNovo from '@/pages/fisioterapia/FisioNovo'
-import FisioRotina from '@/pages/fisioterapia/FisioRotina'
-import FisioNumeros from '@/pages/fisioterapia/FisioNumeros'
-import FisioRelatorio from '@/pages/fisioterapia/FisioRelatorio'
-import FisioDetalhe from '@/pages/fisioterapia/FisioDetalhe'
 import AgendaLayout from '@/pages/agenda/AgendaLayout'
 import AgendaGeral from '@/pages/agenda/AgendaGeral'
 import MinhaAgenda from '@/pages/agenda/MinhaAgenda'
-import TiposAtendimento from '@/pages/agenda/TiposAtendimento'
 import AgendaFarmacia from '@/pages/agenda/AgendaFarmacia'
 import CuidadosPessoais from '@/pages/agenda/CuidadosPessoais'
 import Lembretes from '@/pages/agenda/Lembretes'
+import TiposAtendimento from '@/pages/agenda/TiposAtendimento'
+import TipoAtendimentoDetalhe from '@/pages/agenda/TipoAtendimentoDetalhe'
+import AgendaProfissional from '@/pages/agenda/AgendaProfissional'
+import AgendamentoDetalhe from '@/pages/agenda/AgendamentoDetalhe'
+import EquipeLista from '@/pages/equipe/EquipeLista'
+import EquipeLayout from '@/pages/equipe/EquipeLayout'
+import ColaboradorDetalhe from '@/pages/equipe/ColaboradorDetalhe'
+import Especialidades from '@/pages/equipe/Especialidades'
+import EspecialidadeDetalhe from '@/pages/equipe/EspecialidadeDetalhe'
+import Escalas from '@/pages/equipe/Escalas'
+import EscalaDetalhe from '@/pages/equipe/EscalaDetalhe'
+import EquipePresenca from '@/pages/equipe/EquipePresenca'
+import TarefasQuadro from '@/pages/equipe/TarefasQuadro'
+import TarefaNova from '@/pages/equipe/TarefaNova'
+import MinhasTarefas from '@/pages/equipe/MinhasTarefas'
+import TarefasAtrasadas from '@/pages/equipe/TarefasAtrasadas'
+import TarefaDetalhe from '@/pages/equipe/TarefaDetalhe'
+import MedLayout from '@/pages/medicina/MedLayout'
+import MedLista from '@/pages/medicina/MedLista'
+import ConsultaRegistro from '@/pages/medicina/ConsultaRegistro'
+import ConsultasLista from '@/pages/medicina/ConsultasLista'
+import MedRelatorio from '@/pages/medicina/MedRelatorio'
+import OdontoAcompanhamento from '@/pages/medicina/OdontoAcompanhamento'
+import OdontoForm from '@/pages/medicina/OdontoForm'
+import OdontoPainel from '@/pages/medicina/OdontoPainel'
+import TratamentosExternos from '@/pages/medicina/TratamentosExternos'
+import FisioLista from '@/pages/fisioterapia/FisioLista'
+import FisioLayout from '@/pages/fisioterapia/FisioLayout'
+import FisioRelatorio from '@/pages/fisioterapia/FisioRelatorio'
+import FisioNumeros from '@/pages/fisioterapia/FisioNumeros'
+import FisioNovo from '@/pages/fisioterapia/FisioNovo'
+import FisioDetalhe from '@/pages/fisioterapia/FisioDetalhe'
+import FisioExecucao from '@/pages/fisioterapia/FisioExecucao'
+import FisioRotina from '@/pages/fisioterapia/FisioRotina'
+import ApiQueryProvider from '@/state/api-query'
+import Atendimentos from '@/pages/prontuarios/tabs/Atendimentos'
+import DashboardIndicadores from '@/pages/dashboard/DashboardIndicadores'
 import Configuracoes from '@/pages/shell/Configuracoes'
 import Importacao from '@/pages/importacao/Importacao'
-import DashboardIndicadores from '@/pages/dashboard/DashboardIndicadores'
 import EventosLayout from '@/pages/eventos/EventosLayout'
 import EventosLista from '@/pages/eventos/EventosLista'
 import EventoForm from '@/pages/eventos/EventoForm'
@@ -139,7 +145,7 @@ function Protected() {
   const loc = useLocation()
   if (!user && logoutReason === 'expirada') return <Navigate to="/sessao-expirada" replace />
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />
-  return <AppShell />
+  return <ApiQueryProvider><AppShell /></ApiQueryProvider>
 }
 
 const guard = (perm: Parameters<typeof RequirePermission>[0]['perm'], what: string) => ({ element: <RequirePermission perm={perm} what={what} /> })
@@ -171,67 +177,85 @@ export const router = createBrowserRouter(
             { path: 'usuarios', ...guard('usuarios.manage', 'a gestão de usuários'), children: [{ index: true, Component: Users }] },
             { path: 'ajuda', Component: Help },
             {
-              Component: AgendaData,
-              children: [
-            {
               path: 'agenda',
-              ...guard('modulo.agenda', 'a agenda'),
+              Component: AgendaLayout,
               children: [
-                {
-                  Component: AgendaLayout,
-                  children: [
-                    { index: true, Component: AgendaGeral },
-                    { path: 'minha', Component: MinhaAgenda },
-                    { path: 'farmacia', Component: AgendaFarmacia },
-                    { path: 'cuidados', Component: CuidadosPessoais },
-                    { path: 'lembretes', Component: Lembretes },
-                    { path: 'tipos', Component: TiposAtendimento },
-                  ],
-                },
+                { index: true, Component: AgendaGeral },
+                { path: 'minha', Component: MinhaAgenda },
+                { path: 'farmacia', Component: AgendaFarmacia },
+                { path: 'cuidados', Component: CuidadosPessoais },
+                { path: 'lembretes', Component: Lembretes },
+                { path: 'tipos', Component: TiposAtendimento },
+                { path: 'tipos/:id', Component: TipoAtendimentoDetalhe },
+                { path: 'profissional/:id', Component: AgendaProfissional },
+                { path: ':id', Component: AgendamentoDetalhe },
               ],
             },
             {
               path: 'fisioterapia',
-              ...guard('modulo.fisioterapia', 'a fisioterapia'),
+              Component: FisioLayout,
               children: [
-                {
-                  Component: FisioLayout,
-                  children: [
-                    { index: true, Component: FisioLista },
-                    { path: 'novo', Component: FisioNovo },
-                    { path: 'rotina', Component: FisioRotina },
-                    { path: 'numeros', Component: FisioNumeros },
-                    { path: 'relatorio', Component: FisioRelatorio },
-                    { path: ':planId', Component: FisioDetalhe },
-                  ],
-                },
-              ],
-            },
+                { index: true, Component: FisioLista },
+                { path: 'novo', Component: FisioNovo },
+                { path: 'rotina', Component: FisioRotina },
+                { path: 'numeros', Component: FisioNumeros },
+                { path: 'relatorio', Component: FisioRelatorio },
+                { path: 'execucoes/:id', Component: FisioExecucao },
+                { path: ':planId', Component: FisioDetalhe },
               ],
             },
             {
               path: 'equipe',
-              ...guard('modulo.funcionarios', 'a equipe'),
+              Component: EquipeLayout,
               children: [
+                { index: true, Component: EquipeLista },
+                { path: 'voluntarios', element: <EquipeLista kind="voluntario" /> },
+                { path: 'externos', element: <EquipeLista kind="externo" /> },
+                { path: 'funcionarios/novo', element: <EquipeLista kind="funcionario" /> },
+                { path: 'voluntarios/novo', element: <EquipeLista kind="voluntario" /> },
+                { path: 'colaboradores/:id', Component: ColaboradorDetalhe },
+                { path: 'funcionarios/:id', Component: ColaboradorDetalhe },
+                { path: 'voluntarios/:id', Component: ColaboradorDetalhe },
+                { path: 'especialidades', Component: Especialidades },
+                { path: 'especialidades/:id', Component: EspecialidadeDetalhe },
+                { path: 'escalas', Component: Escalas },
+                { path: 'escalas/:id', Component: EscalaDetalhe },
+                { path: 'presenca', Component: EquipePresenca },
+                { path: 'tarefas', Component: TarefasQuadro },
+                { path: 'tarefas/nova', Component: TarefaNova },
+                { path: 'tarefas/minhas', Component: MinhasTarefas },
+                { path: 'tarefas/atrasadas', Component: TarefasAtrasadas },
+                { path: 'tarefas/:taskId', Component: TarefaDetalhe },
+              ],
+            },
+            {
+              path: 'medicina',
+              children: [
+                { path: 'relatorio', Component: MedRelatorio },
                 {
-                  Component: EquipeLayout,
-                  children: [
-                    { index: true, element: <EquipeLista /> },
-                    { path: 'voluntarios', element: <EquipeLista vol /> },
-                    { path: 'externos', element: <EquipeLista ext /> },
-                    { path: 'funcionarios/novo', Component: FuncionarioForm },
-                    { path: 'funcionarios/:id', Component: FuncionarioForm },
-                    { path: 'voluntarios/novo', Component: VoluntarioForm },
-                    { path: 'voluntarios/:id', Component: VoluntarioForm },
-                    { path: 'presenca', Component: EquipePresenca },
-                    { path: 'tarefas', Component: TarefasQuadro },
-                    { path: 'tarefas/nova', Component: TarefaNova },
-                    { path: 'tarefas/minhas', Component: MinhasTarefas },
-                    { path: 'tarefas/atrasadas', Component: TarefasAtrasadas },
-                    { path: 'tarefas/:taskId', Component: TarefaDetalhe },
-                  ],
+                  ...guard('atendimento-clinico.visualizar', 'medicina e odontologia'),
+                  children: [{
+                    Component: MedLayout,
+                    children: [
+                      { index: true, Component: MedLista },
+                      { path: 'escala', Component: Escalas },
+                      { path: 'consultas', Component: ConsultasLista },
+                      { path: 'consultas/:id', Component: ConsultaRegistro },
+                      { path: 'registros/:id', element: <ConsultaRegistro byRecord /> },
+                      { path: 'odontologia', Component: OdontoPainel },
+                      { path: 'odontologia/nova', Component: OdontoForm },
+                      { path: 'odontologia/idoso/:slug', Component: OdontoAcompanhamento },
+                      { path: 'tratamentos-externos', Component: TratamentosExternos },
+                      { path: 'tratamentos-externos/:id', Component: TratamentosExternos },
+                    ],
+                  }],
                 },
               ],
+            },
+            {
+              path: 'modulos/dashboard',
+              ...guard('modulo.dashboard', 'o Dashboard e Indicadores'),
+              children: [{ index: true, Component: DashboardIndicadores }],
             },
             {
               path: 'eventos',
@@ -248,32 +272,6 @@ export const router = createBrowserRouter(
                   ],
                 },
               ],
-            },
-            {
-              path: 'medicina',
-              ...guard('modulo.medicina', 'medicina e odontologia'),
-              children: [
-                {
-                  Component: MedLayout,
-                  children: [
-                    { index: true, Component: MedLista },
-                    { path: 'escala', Component: MedEscala },
-                    { path: 'consultas', Component: ConsultasLista },
-                    { path: 'consultas/:id', Component: ConsultaRegistro },
-                    { path: 'odontologia', Component: OdontoPainel },
-                    { path: 'odontologia/nova', Component: OdontoForm },
-                    { path: 'odontologia/idoso/:slug', Component: OdontoAcompanhamento },
-                    { path: 'relatorio', Component: MedRelatorio },
-                    { path: 'profissionais/novo', Component: MedForm },
-                    { path: 'profissionais/:id', Component: MedForm },
-                  ],
-                },
-              ],
-            },
-            {
-              path: 'modulos/dashboard',
-              ...guard('modulo.dashboard', 'o Dashboard e Indicadores'),
-              children: [{ index: true, Component: DashboardIndicadores }],
             },
             {
               path: 'modulos/relatorios',
@@ -300,6 +298,7 @@ export const router = createBrowserRouter(
                     { path: 'sinalizacoes', ...guard('idoso.signal.view', 'as sinalizações dos idosos'), children: [{ index: true, Component: Sinalizacoes }] },
                     { path: 'acomodacoes', ...guard('acomodacao.manage', 'a gestão de quartos e leitos'), children: [{ index: true, Component: Acomodacoes }] },
                     { path: ':elderId', Component: IdosoDetalhe },
+                    { path: ':elderId/atendimentos', Component: Atendimentos },
                     { path: ':elderId/editar', ...guard('idoso.manage', 'a edição de idosos'), children: [{ index: true, Component: IdosoForm }] },
                   ],
                 },

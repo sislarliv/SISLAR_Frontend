@@ -312,3 +312,6 @@ export interface AppNotification {
   /** Rota interna */
   to: string
 }
+
+export type ApiRecord = Record<string, unknown> & { id?: string }
+export type NamedApiRecord = ApiRecord & { id: string; nome: string }
