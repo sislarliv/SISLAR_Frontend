@@ -65,10 +65,10 @@ const controlBase =
   'w-full rounded-[var(--r-md)] border-[1.5px] bg-surface px-4 text-base text-ink placeholder:text-ink-3 transition-colors disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-3 read-only:bg-surface-2 hover:border-ink-2 focus:border-focus'
 const stateBorder = (error?: string, success?: string) => (error ? 'border-danger' : success ? 'border-ok' : 'border-line-strong')
 
-type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & FieldShellProps & { suffix?: string; icon?: ReactNode }
+type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & FieldShellProps & { suffix?: string; icon?: ReactNode; endAdornment?: ReactNode }
 
 export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInput(
-  { label, hint, error, success, required, hideOptional, counter, className, suffix, icon, ...rest },
+  { label, hint, error, success, required, hideOptional, counter, className, suffix, icon, endAdornment, ...rest },
   ref,
 ) {
   return (
@@ -76,8 +76,15 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
       {(p) => (
         <div className="relative">
           {icon && <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3">{icon}</span>}
-          <input ref={ref} {...p} {...rest} required={required} className={cx(controlBase, 'min-h-[var(--tap)]', stateBorder(error, success), !!icon && 'pl-11', suffix && 'pr-16')} />
+          <input
+            ref={ref}
+            {...p}
+            {...rest}
+            required={required}
+            className={cx(controlBase, 'min-h-[var(--tap)]', stateBorder(error, success), !!icon && 'pl-11', suffix && 'pr-16', !!endAdornment && (suffix ? 'pr-24' : 'pr-14'))}
+          />
           {suffix && <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-ink-3">{suffix}</span>}
+          {endAdornment && <span className="absolute right-1 top-1/2 -translate-y-1/2">{endAdornment}</span>}
         </div>
       )}
     </Field>

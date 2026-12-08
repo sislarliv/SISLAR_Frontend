@@ -1,4 +1,4 @@
-import { ApiError, api, fetchAllPages, getToken, setToken } from '@/lib/api'
+import { ApiError, api, fetchAllPages, getTokenStatus, setToken } from '@/lib/api'
 import { setPatientDirectory } from '@/data/patients'
 import { setStaffDirectory } from '@/data/staff'
 import type { Patient, PatientStatus, ProfileId, Staff } from '@/lib/types'
@@ -75,7 +75,13 @@ export const setBootUser = (u: ApiUser | null) => {
  * Endpoints que o perfil não pode ler (403) caem para um diretório mínimo, sem dados inventados.
  */
 export async function bootstrap(): Promise<void> {
-  if (!getToken()) return
+  const tokenStatus = getTokenStatus()
+  if (!tokenStatus.token) {
+    bootUser = null
+    bootExpired = tokenStatus.expired
+    return
+  }
+  bootExpired = false
   try {
     const { user } = await api<{ user: ApiUser }>('/api/auth/eu')
     bootUser = user

@@ -1,6 +1,8 @@
 import { useId } from 'react'
 import { cx } from '@/lib/format'
 
+type BrandSize = 'sm' | 'md' | 'lg'
+
 export function LogoMark({ className }: { className?: string }) {
   const gid = useId()
   return (
@@ -14,16 +16,18 @@ export function LogoMark({ className }: { className?: string }) {
   )
 }
 
-export function Brand({ compact, onDark }: { compact?: boolean; onDark?: boolean }) {
+export function Brand({ compact, onDark, size = 'md' }: { compact?: boolean; onDark?: boolean; size?: BrandSize }) {
+  if (compact) return <LogoMark />
+
   return (
-    <span className="flex items-center gap-3">
-      <LogoMark />
-      {!compact && (
-        <span className="leading-tight">
-          <span className={cx('block font-display text-xl font-extrabold tracking-tight', onDark ? 'text-white' : 'text-ink')}>SISLAR</span>
-          <span className={cx('block text-xs font-semibold', onDark ? 'text-white/75' : 'text-ink-2')}>Lar do Irmão Velho</span>
-        </span>
+    <img
+      src={`${import.meta.env.BASE_URL}logo-sislar.png`}
+      alt="SISLAR — Sistema de Gestão da Instituição de Longa Permanência de Idosos"
+      className={cx(
+        'shrink-0 rounded-[var(--r-lg)] bg-white object-contain p-1 ring-1 ring-black/5',
+        size === 'sm' ? 'size-14' : size === 'lg' ? 'size-24' : 'size-20',
+        onDark && 'shadow-2',
       )}
-    </span>
+    />
   )
 }

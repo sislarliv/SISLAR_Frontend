@@ -9,6 +9,12 @@ const BASE = String(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
 const TOKEN_KEY = 'sislar.token'
 const DEFAULT_TIMEOUT = 70_000
 
+export interface TokenStatus {
+  token: string | null
+  expiresAt: number | null
+  expired: boolean
+}
+
 export class ApiError extends Error {
   status: number
   details: unknown
@@ -19,12 +25,40 @@ export class ApiError extends Error {
   }
 }
 
-export function getToken(): string | null {
+export function tokenExpiresAt(token: string): number | null {
   try {
-    return localStorage.getItem(TOKEN_KEY)
+    const encodedPayload = token.split('.')[1]
+    if (!encodedPayload) return null
+    const base64 = encodedPayload.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')
+    const binary = atob(padded)
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+    const payload = JSON.parse(new TextDecoder().decode(bytes)) as { exp?: unknown }
+    return typeof payload.exp === 'number' && Number.isFinite(payload.exp) ? payload.exp * 1000 : null
   } catch {
     return null
   }
+}
+
+export function getTokenStatus(): TokenStatus {
+  let token: string | null
+  try {
+    token = localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return { token: null, expiresAt: null, expired: false }
+  }
+  if (!token) return { token: null, expiresAt: null, expired: false }
+
+  const expiresAt = tokenExpiresAt(token)
+  if (expiresAt !== null && expiresAt <= Date.now()) {
+    setToken(null)
+    return { token: null, expiresAt, expired: true }
+  }
+  return { token, expiresAt, expired: false }
+}
+
+export function getToken(): string | null {
+  return getTokenStatus().token
 }
 export function setToken(token: string | null) {
   try {

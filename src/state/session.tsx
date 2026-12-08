@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { ProfileId, Staff } from '@/lib/types'
 import { STAFF } from '@/data/staff'
 import { hasPermission, type Permission } from '@/lib/permissions'
-import { ApiError, api, setToken } from '@/lib/api'
+import { ApiError, api, getTokenStatus, setToken } from '@/lib/api'
 import { bootExpired, bootUser, setBootUser, toStaff, type ApiUser } from '@/services/bootstrap'
 
 /**
@@ -47,6 +47,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     window.addEventListener('sislar:unauthorized', onUnauthorized)
     return () => window.removeEventListener('sislar:unauthorized', onUnauthorized)
   }, [logout])
+
+  useEffect(() => {
+    if (!me) return
+    const { expiresAt } = getTokenStatus()
+    if (expiresAt === null) return
+
+    let timer = 0
+    const expireWhenDue = () => {
+      const remaining = expiresAt - Date.now()
+      if (remaining <= 0) {
+        logout('expirada')
+        return
+      }
+      timer = window.setTimeout(expireWhenDue, Math.min(remaining, 2_147_483_647))
+    }
+    expireWhenDue()
+    return () => window.clearTimeout(timer)
+  }, [me, logout])
 
   const login = useCallback<SessionValue['login']>(async (email, password) => {
     try {
