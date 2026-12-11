@@ -11,10 +11,6 @@ export const VISIT_STATUS_LABEL: Record<VisitStatus, string> = {
   nao_compareceu: 'Não compareceu',
 }
 
-export type GuardianStatus = 'pendente' | 'confirmada' | 'recusada'
-export const GUARDIAN_LABEL: Record<GuardianStatus, string> = { pendente: 'Aguardando responsável legal', confirmada: 'Confirmada pelo responsável legal', recusada: 'Recusada pelo responsável legal' }
-export const GUARDIAN_CHANNELS = ['Telefone', 'WhatsApp', 'E-mail', 'Presencialmente'] as const
-
 export const VISIT_RELATIONS = ['Filho(a)', 'Neto(a)', 'Cônjuge', 'Irmão(ã)', 'Sobrinho(a)', 'Amigo(a)', 'Representante legal', 'Outro'] as const
 
 export interface VisitHistoryItem {
@@ -27,10 +23,12 @@ export interface VisitHistoryItem {
 export interface Visit {
   id: string
   patientId: string
+  patient?: { id: string; name: string }
   visitorName: string
   relation: string
   document?: string
   phone?: string
+  visitType?: 'agendada' | 'avulsa'
   /** Acompanhantes além do visitante principal */
   companions: number
   date: string
@@ -41,12 +39,6 @@ export interface Visit {
   checkOutAt?: string
   cancelReason?: string
   notes?: string
-  /** Responsável legal do idoso, que precisa confirmar a visita agendada. */
-  guardian?: { name: string; phone?: string }
-  guardianStatus?: GuardianStatus
-  guardianChannel?: string
-  guardianAt?: string
-  guardianNote?: string
   history: VisitHistoryItem[]
 }
 
@@ -114,16 +106,8 @@ function seed(): Visit[] {
     }
     if (r.status === 'cancelada') history.push({ id: `${id}-h3`, at: created, by, text: `Visita cancelada. Motivo: ${r.reason}` })
     if (r.status === 'nao_compareceu') history.push({ id: `${id}-h4`, at: at(date, r.end), by, text: 'Visitante não compareceu no horário combinado.' })
-    const legal = patient.contacts[0]
-    const pending = r.status === 'agendada' && (i === 3 || i === 7)
-    if (pending) history.push({ id: `${id}-h5`, at: created, by, text: `Confirmação solicitada ao responsável legal ${legal.name}.` })
-    else history.push({ id: `${id}-h5`, at: created, by, text: `Visita confirmada pelo responsável legal ${legal.name} (Telefone).` })
     return {
       id,
-      guardian: { name: legal.name, phone: legal.phone },
-      guardianStatus: pending ? ('pendente' as const) : ('confirmada' as const),
-      guardianChannel: pending ? undefined : 'Telefone',
-      guardianAt: pending ? undefined : created,
       patientId: patient.id,
       visitorName: c.name,
       relation: c.relation,
@@ -143,4 +127,3 @@ function seed(): Visit[] {
 }
 
 export const SEED_VISITS: Visit[] = seed()
-export const newVisitId = () => `vis-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`
