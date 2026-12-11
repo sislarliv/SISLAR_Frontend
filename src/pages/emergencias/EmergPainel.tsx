@@ -1,23 +1,29 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Ambulance, Clock, HeartPulse, Siren, Stethoscope } from 'lucide-react'
-import { Alert, Button, Card, EmptyState, ErrorState, PageHeader, SkeletonList, Stat } from '@/components/ui'
+import { Alert, Button, Card, EmptyState, PageHeader, SkeletonList, Stat } from '@/components/ui'
+import { Failure } from '@/components/ui/api-data'
 import { EMERGENCY_TYPE_LABEL } from '@/data/emergencies'
-import { useLoadState } from '@/hooks/useLoadState'
+import { useApiQuery } from '@/hooks/useApiQuery'
 import { formatTime } from '@/lib/format'
 import { useCan } from '@/state/session'
-import { useCollection } from '@/state/store'
+import { useStoreRaw } from '@/state/store'
+import { toEmergency, type ApiEmergencyRecord } from '@/services/emergencies'
 import { EmergencyStatusBadge, SEVERITY_ORDER, SeverityBadge, durationLabel, isActive, minutesBetween, patientOf } from './shared'
 
 export default function EmergPainel() {
-  const [emergencies] = useCollection('emergencies')
+  const result = useApiQuery<ApiEmergencyRecord[]>('/emergencias', {}, true)
+  const emergencies = useMemo(() => result.data?.map((record) => toEmergency(record)) ?? [], [result.data])
+  const { setData } = useStoreRaw()
   const can = useCan()
-  const { status, retry } = useLoadState('emergencias:painel')
   const [, tick] = useState(0)
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 30000)
     return () => clearInterval(t)
   }, [])
+  useEffect(() => {
+    if (result.data) setData((current) => ({ ...current, emergencies }))
+  }, [result.data, setData, emergencies])
 
   const active = useMemo(() => emergencies.filter(isActive).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || +new Date(a.openedAt) - +new Date(b.openedAt)), [emergencies])
   const waiting = active.filter((e) => e.status === 'aberta')
@@ -36,10 +42,13 @@ export default function EmergPainel() {
           ) : undefined
         }
       />
-      {status === 'loading' ? (
+      {result.pending ? (
         <SkeletonList count={4} />
-      ) : status === 'error' ? (
-        <ErrorState onRetry={retry} />
+      ) : result.error ? (
+        <div className="space-y-3">
+          <Failure error={result.error} />
+          <Button variant="secondary" onClick={result.retry}>Tentar novamente</Button>
+        </div>
       ) : (
         <div className="space-y-6">
           {waiting.length > 0 && (
@@ -69,7 +78,7 @@ export default function EmergPainel() {
                             <SeverityBadge severity={e.severity} />
                             <EmergencyStatusBadge status={e.status} />
                           </div>
-                          <h3 className="mt-2 font-display text-xl font-extrabold text-ink">{EMERGENCY_TYPE_LABEL[e.type]} · {p?.name}</h3>
+                          <h3 className="mt-2 font-display text-xl font-extrabold text-ink">{EMERGENCY_TYPE_LABEL[e.type]} · {p?.name ?? e.patientName ?? 'Pessoa não identificada'}</h3>
                           <p className="text-ink-2">{e.location}</p>
                         </div>
                         <div className="text-right">

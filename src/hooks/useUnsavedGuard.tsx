@@ -8,16 +8,17 @@ import { ConfirmDialog } from '@/components/ui/overlay'
  *   return <>{guard} ...form... </>
  * Ao salvar com sucesso, marque `saved` ANTES de navegar para não disparar o aviso.
  */
-export function useUnsavedGuard(when: boolean): ReactNode {
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && currentLocation.pathname !== nextLocation.pathname)
+export function useUnsavedGuard(when: boolean, bypassRef?: { current: boolean }): ReactNode {
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => !bypassRef?.current && when && currentLocation.pathname !== nextLocation.pathname)
   useEffect(() => {
     if (!when) return
     const h = (e: BeforeUnloadEvent) => {
+      if (bypassRef?.current) return
       e.preventDefault()
     }
     window.addEventListener('beforeunload', h)
     return () => window.removeEventListener('beforeunload', h)
-  }, [when])
+  }, [when, bypassRef])
   return (
     <ConfirmDialog
       open={blocker.state === 'blocked'}

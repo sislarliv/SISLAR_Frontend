@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Siren } from 'lucide-react'
 import { Alert, Button, Card, ChoiceGroup, Checkbox, NoPermission, PageHeader, SearchSelect, SelectInput, TextInput, Textarea, useToast } from '@/components/ui'
-import { EMERGENCY_SEVERITY_LABEL, EMERGENCY_TYPE_LABEL, newEmergencyId, type Emergency, type EmergencySeverity, type EmergencyType } from '@/data/emergencies'
+import { EMERGENCY_SEVERITY_LABEL, EMERGENCY_TYPE_LABEL, type EmergencyEvent, type EmergencySeverity, type EmergencyType } from '@/data/emergencies'
 import { PATIENTS } from '@/data/patients'
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard'
 import { useDemo } from '@/state/demo'
@@ -10,6 +10,8 @@ import { useCan, useUser } from '@/state/session'
 import { useCollection } from '@/state/store'
 import { useNotifications } from '@/state/notifications'
 import { uid } from '@/lib/format'
+import { errorMessage } from '@/lib/api'
+import { createEmergency, registerEmergencyEvent } from '@/services/emergencies'
 
 export default function EmergNova() {
   const [, setEmergencies] = useCollection('emergencies')
@@ -22,7 +24,10 @@ export default function EmergNova() {
   const [f, setF] = useState({ patientId: '', type: '', severity: '' as '' | EmergencySeverity, location: '', description: '', samu: false, family: false })
   const [errs, setErrs] = useState<Record<string, string>>({})
   const [dirty, setDirty] = useState(false)
-  const guard = useUnsavedGuard(dirty)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const bypassGuardRef = useRef(false)
+  const guard = useUnsavedGuard(dirty && !saved, bypassGuardRef)
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => (setDirty(true), setF((s) => ({ ...s, [k]: v })), setErrs((e) => ({ ...e, [k]: '' })))
   const patient = PATIENTS.find((p) => p.id === f.patientId)
 
@@ -34,9 +39,8 @@ export default function EmergNova() {
     if (p && !f.location) setF((s) => ({ ...s, patientId: id, location: `${p.wing}, quarto ${p.room}` }))
   }
 
-  const submit = () => {
+  const submit = async () => {
     const e: Record<string, string> = {}
-    if (!f.patientId) e.patientId = 'Escolha o idoso.'
     if (!f.type) e.type = 'Escolha o tipo de ocorrência.'
     if (!f.severity) e.severity = 'Escolha a gravidade.'
     if (!f.location.trim()) e.location = 'Informe onde o idoso está.'
@@ -45,22 +49,60 @@ export default function EmergNova() {
     if (Object.keys(e).length) return toast.error('Revise os campos destacados.')
     if (forceError) return toast.error('Não foi possível acionar a emergência.', 'O que você digitou foi mantido. Se for urgente, ligue 192.')
     const now = new Date().toISOString()
-    const id = newEmergencyId()
     const type = f.type as EmergencyType
     const sev = f.severity as EmergencySeverity
-    const mk = (kind: Emergency['events'][number]['kind'], text: string) => ({ id: uid('ev'), at: now, by: user.name, kind, text })
-    const events = [mk('acionamento', `Emergência acionada: ${EMERGENCY_TYPE_LABEL[type]} (${EMERGENCY_SEVERITY_LABEL[sev].toLowerCase()}).`)]
-    if (f.samu) events.push(mk('samu', 'SAMU (192) acionado no momento do chamado.'))
-    if (f.family) events.push(mk('familia', 'Familiar de referência comunicado no momento do chamado.'))
-    const created: Emergency = {
-      id, patientId: f.patientId, type, severity: sev, location: f.location.trim(), description: f.description.trim(), status: 'aberta', openedAt: now, openedBy: user.name,
-      samuCalledAt: f.samu ? now : undefined, familyNotifiedAt: f.family ? now : undefined, events,
+    setSaving(true)
+    try {
+      const created = await createEmergency({
+        patientId: f.patientId || undefined,
+        type,
+        severity: sev,
+        location: f.location.trim(),
+        description: f.description.trim(),
+      }, { triggeredAt: now, triggeredBy: user.name })
+
+      const eventRequests = [
+        ...(f.samu ? [{ type: 'samu' as const, description: 'SAMU (192) acionado no momento do chamado.' }] : []),
+        ...(f.family ? [{ type: 'familia' as const, description: 'Familiar de referência comunicado no momento do chamado.' }] : []),
+      ]
+      const eventResults = await Promise.allSettled(eventRequests.map((event) => registerEmergencyEvent(created.id, event)))
+      const successfulEvents: EmergencyEvent[] = eventResults.flatMap((result, index) => {
+        if (result.status !== 'fulfilled') return []
+        const event = eventRequests[index]
+        return [{ id: uid('ev'), at: new Date().toISOString(), by: user.name, kind: event.type, text: event.description }]
+      })
+      const savedEmergency = {
+        ...created,
+        samuCalledAt: successfulEvents.some((event) => event.kind === 'samu') ? now : created.samuCalledAt,
+        familyNotifiedAt: successfulEvents.some((event) => event.kind === 'familia') ? now : created.familyNotifiedAt,
+        events: [...created.events, ...successfulEvents],
+      }
+
+      setEmergencies((list) => [savedEmergency, ...list.filter((emergency) => emergency.id !== savedEmergency.id)])
+      notify({
+        id: uid('n'),
+        title: `Emergência: ${EMERGENCY_TYPE_LABEL[type]}`,
+        body: `${patient?.name ?? 'Idoso não informado'} · ${savedEmergency.location}. Gravidade ${EMERGENCY_SEVERITY_LABEL[sev].toLowerCase()}.`,
+        at: savedEmergency.openedAt,
+        read: false,
+        link: `/modulos/emergencias/${savedEmergency.id}`,
+      })
+
+      const failedEvent = eventResults.find((result) => result.status === 'rejected')
+      if (failedEvent?.status === 'rejected') {
+        toast.error('Emergência aberta, mas não foi possível registrar todos os eventos.', errorMessage(failedEvent.reason))
+      } else {
+        toast.success('Emergência acionada.', 'O chamado foi registrado.')
+      }
+      bypassGuardRef.current = true
+      setSaved(true)
+      setDirty(false)
+      window.setTimeout(() => nav(`/modulos/emergencias/${savedEmergency.id}`), 0)
+    } catch (error) {
+      toast.error('Não foi possível acionar a emergência.', errorMessage(error))
+    } finally {
+      setSaving(false)
     }
-    setEmergencies((l) => [created, ...l])
-    notify({ id: uid('n'), title: `Emergência: ${EMERGENCY_TYPE_LABEL[type]}`, body: `${patient?.name} · ${created.location}. Gravidade ${EMERGENCY_SEVERITY_LABEL[sev].toLowerCase()}.`, at: now, read: false, link: `/modulos/emergencias/${id}` })
-    setDirty(false)
-    toast.success('Emergência acionada.', 'A equipe foi notificada.')
-    setTimeout(() => nav(`/modulos/emergencias/${id}`), 0)
   }
 
   return (
@@ -71,7 +113,7 @@ export default function EmergNova() {
         <Alert tone="danger" title="Risco de vida?">Ligue primeiro para o SAMU (192). Depois registre aqui, ou marque a opção abaixo para registrar a ligação.</Alert>
         <Card>
           <div className="space-y-4">
-            <SearchSelect label="Idoso" required value={f.patientId} onChange={pickPatient} error={errs.patientId} placeholder="Busque pelo nome" options={[...PATIENTS].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((p) => ({ value: p.id, label: p.name, description: `${p.wing} · Quarto ${p.room}` }))} />
+            <SearchSelect label="Idoso" value={f.patientId} onChange={pickPatient} error={errs.patientId} placeholder="Opcional: busque pelo nome" options={[...PATIENTS].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((p) => ({ value: p.id, label: p.name, description: `${p.wing} · Quarto ${p.room}` }))} />
             {patient && patient.alerts.length > 0 && (
               <Alert tone="warn" title="Informações importantes deste idoso">{patient.alerts.map((a) => a.label + (a.detail ? ` (${a.detail})` : '')).join(' · ')}</Alert>
             )}
@@ -91,7 +133,7 @@ export default function EmergNova() {
         </Card>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" to="/modulos/emergencias">Cancelar</Button>
-          <Button variant="danger" leftIcon={<Siren className="size-5" />} onClick={submit}>Acionar emergência</Button>
+          <Button variant="danger" loading={saving} leftIcon={<Siren className="size-5" />} onClick={submit}>Acionar emergência</Button>
         </div>
       </div>
     </>
