@@ -37,6 +37,7 @@ export interface EmergencyEvent {
 export interface Emergency {
   id: string
   patientId: string
+  patientName?: string
   type: EmergencyType
   severity: EmergencySeverity
   location: string
